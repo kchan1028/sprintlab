@@ -11,12 +11,23 @@ export interface JiraIssue {
   assignee?: string | null
 }
 
-/** Description to store. A Description column replaces it. Comments alone are merged in. */
+const COMMENT_HEADING = 'Jira comments'
+
+/** Drops a previously imported comment section so a later import can replace it. */
+function withoutImportedComments(description: string): string {
+  const marker = `\n\n${COMMENT_HEADING}\n\n`
+  const at = description.indexOf(marker)
+  if (at >= 0) return description.slice(0, at)
+  return description.startsWith(`${COMMENT_HEADING}\n\n`) ? '' : description
+}
+
+/** Description to store. A Description column replaces it. Comments alone replace only the comment section. */
 export function jiraImportDescription(issue: JiraIssue, existing = `Jira issue ${issue.key}`): string {
   if (issue.input.description !== undefined) return issue.input.description
-  const hasSummary = issue.fullSummary && !`\n\n${existing}\n\n`.includes(`\n\n${issue.fullSummary}\n\n`)
-  const withSummary = hasSummary ? [existing, issue.fullSummary].filter(Boolean).join('\n\n') : existing
-  if (!issue.comments || withSummary.includes(issue.comments)) return withSummary
+  const base = issue.comments ? withoutImportedComments(existing) : existing
+  const hasSummary = issue.fullSummary && !`\n\n${base}\n\n`.includes(`\n\n${issue.fullSummary}\n\n`)
+  const withSummary = hasSummary ? [base, issue.fullSummary].filter(Boolean).join('\n\n') : base
+  if (!issue.comments) return withSummary
   return [withSummary, issue.comments].filter(Boolean).join('\n\n')
 }
 
@@ -105,7 +116,7 @@ export function checkJiraCsv(text: string): JiraCheck {
     const input: JiraIssue['input'] = { title }
     if (issueType >= 0) input.type = row[issueType].trim().toLowerCase() === 'bug' ? 'bug' : 'story'
     const commentText = comments.map((column) => formatJiraComment(row[column] ?? '')).filter(Boolean)
-    const commentBlock = commentText.length ? `Jira comments\n\n${commentText.join('\n\n')}` : ''
+    const commentBlock = commentText.length ? `${COMMENT_HEADING}\n\n${commentText.join('\n\n')}` : ''
     if (description >= 0) {
       input.description = [
         'Jira issue ' + issueKey,

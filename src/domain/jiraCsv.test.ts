@@ -65,7 +65,11 @@ describe('Jira issue exports', () => {
     const [issue] = result.issues
     expect(jiraImportDescription(issue)).toBe(`Jira issue BIKE-3\n\n${comments}`)
     expect(jiraImportDescription(issue, 'Keep my notes')).toBe(`Keep my notes\n\n${comments}`)
-    expect(jiraImportDescription(issue, `Keep my notes\n\n${comments}`)).toBe(`Keep my notes\n\n${comments}`)
+    const edited = 'Jira comments\n\n01/Jan/24 9:00 AM\nOld wording\n\n02/Jan/24 9:00 AM — Sam\nUnchanged'
+    expect(jiraImportDescription(issue, `Keep my notes\n\n${edited}`)).toBe(`Keep my notes\n\n${comments}`)
+    expect(jiraImportDescription({ ...issue, comments: undefined }, `Keep my notes\n\n${comments}`)).toBe(
+      `Keep my notes\n\n${comments}`,
+    )
   })
 
   it.each([true, false])('preserves long summaries when the Description column is present: %s', (withDescription) => {
