@@ -383,3 +383,195 @@ test('a Jira CSV larger than 5 MB is refused before it is imported', async ({ pa
   await expect(page.getByRole('button', { name: 'Import Jira issues' })).toHaveCount(0)
   expect(await storedRaw(page)).toBe(raw)
 })
+
+// The bike emoji sits on the 120-character cut, so a split surrogate must not be stored.
+const emojiSummary = `${'x'.repeat(118)}🚲 details`
+const emojiTitle = `${'x'.repeat(118)}…`
+const exactTitle = 'y'.repeat(120)
+const longAscii = 'z'.repeat(121)
+const longAsciiTitle = `${'z'.repeat(119)}…`
+
+test('@smoke a long Jira summary is shortened on the board and the full text stays in the description', async ({ page }) => {
+  await seed(page, appData({ projects: [project('p1', 'Bike calculator')] }))
+  await page.goto('/data')
+  await uploadCsv(page, 'long.csv', [
+    'Summary,Issue key,Description',
+    `${emojiSummary},ABC-1,Original description`,
+    `${exactTitle},ABC-2,`,
+    `${longAscii},ABC-3,Notes`,
+  ].join('\n'))
+
+  await expect(page.getByRole('heading', { name: '3 issues ready to import from long.csv' })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.getByLabel('Destination project').selectOption({ label: 'Bike calculator' })
+  await expect(page.getByText('3 to add and 0 to update.')).toBeVisible()
+  await page.getByRole('button', { name: 'Import Jira issues' }).click()
+  await expect(page.getByRole('status')).toHaveText('Imported long.csv into Bike calculator. Added 3 and updated 0.')
+
+  const saved = JSON.parse((await storedRaw(page)) ?? 'null')
+  const byKey = Object.fromEntries(saved.workItems.map((item: { jiraIssueKey: string }) => [item.jiraIssueKey, item]))
+  expect(byKey['ABC-1']).toMatchObject({
+    title: emojiTitle,
+    description: `Jira issue ABC-1\n\n${emojiSummary}\n\nOriginal description`,
+    status: 'backlog',
+    sprintId: null,
+  })
+  expect(byKey['ABC-1'].title).not.toContain('🚲')
+  expect(byKey['ABC-2']).toMatchObject({
+    title: exactTitle,
+    description: 'Jira issue ABC-2',
+  })
+  expect(byKey['ABC-3']).toMatchObject({
+    title: longAsciiTitle,
+    description: `Jira issue ABC-3\n\n${longAscii}\n\nNotes`,
+  })
+  expect(emojiTitle.length).toBeLessThanOrEqual(120)
+  expect(longAsciiTitle).toHaveLength(120)
+  expect(exactTitle).toHaveLength(120)
+
+  await page.goto('/projects/p1')
+  const backlog = page.getByRole('region', { name: /^Backlog/ })
+  const emojiCard = backlog.getByRole('listitem').filter({ has: page.getByRole('heading', { name: emojiTitle, exact: true }) })
+  const exactCard = backlog.getByRole('listitem').filter({ has: page.getByRole('heading', { name: exactTitle, exact: true }) })
+  const asciiCard = backlog.getByRole('listitem').filter({ has: page.getByRole('heading', { name: longAsciiTitle, exact: true }) })
+  await expect(emojiCard).toBeVisible()
+  await expect(exactCard).toBeVisible()
+  await expect(asciiCard).toBeVisible()
+  await emojiCard.getByText('Details and sprint').click()
+  await expect(emojiCard.getByText(emojiSummary)).toBeVisible()
+  await expect(emojiCard.getByText('Original description')).toBeVisible()
+  await asciiCard.getByText('Details and sprint').click()
+  await expect(asciiCard.getByText(longAscii)).toBeVisible()
+  await expect(asciiCard.getByText('Notes')).toBeVisible()
+  await exactCard.getByText('Details and sprint').click()
+  await expect(exactCard.getByText('Jira issue ABC-2', { exact: true })).toBeVisible()
+  await expect(exactCard.getByText(exactTitle, { exact: true })).toHaveCount(1)
+})
+
+test('a summary-only reimport keeps descriptions and appends a long summary once', async ({ page }) => {
+  const appended = `${'a'.repeat(118)}🚲 details`
+  const appendedTitle = `${'a'.repeat(118)}…`
+  const alreadySummary = `${'b'.repeat(121)}`
+  const alreadyTitle = `${'b'.repeat(119)}…`
+  const already = `Jira issue LONG-2\n\n${alreadySummary}`
+  const addedSummary = `${'c'.repeat(121)}`
+  const addedTitle = `${'c'.repeat(119)}…`
+  const emptySummary = `${'d'.repeat(121)}`
+  const emptyTitle = `${'d'.repeat(119)}…`
+
+  await seed(page, appData({
+    projects: [project('p1', 'Bike calculator')],
+    sprints: [activeSprint],
+    workItems: [
+      workItem({
+        id: 'w-notes',
+        title: 'Old long',
+        description: 'Keep my notes',
+        acceptanceCriteria: ['Stops safely'],
+        sprintId: 's1',
+        priority: 'low',
+        status: 'ready',
+        jiraIssueKey: 'LONG-1',
+      }),
+      workItem({
+        id: 'w-already',
+        title: 'Old already',
+        description: already,
+        jiraIssueKey: 'LONG-2',
+      }),
+      workItem({
+        id: 'w-exact',
+        title: 'Old exact',
+        description: 'Leave the short one',
+        acceptanceCriteria: ['Still here'],
+        jiraIssueKey: 'LONG-4',
+      }),
+      workItem({
+        id: 'w-empty',
+        title: 'Old empty',
+        description: '',
+        jiraIssueKey: 'LONG-5',
+      }),
+    ],
+  }))
+  await page.goto('/data')
+  await uploadCsv(page, 'summary-only.csv', [
+    'Summary,Issue key',
+    `${appended},long-1`,
+    `${alreadySummary},LONG-2`,
+    `${addedSummary},long-3`,
+    `${exactTitle},LONG-4`,
+    `${emptySummary},LONG-5`,
+  ].join('\n'))
+  await expect(page.getByRole('heading', { name: '5 issues ready to import from summary-only.csv' })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.getByLabel('Destination project').selectOption({ label: 'Bike calculator' })
+  await expect(page.getByText('1 to add and 4 to update.')).toBeVisible()
+  await page.getByRole('button', { name: 'Import Jira issues' }).click()
+  await expect(page.getByRole('status')).toHaveText('Imported summary-only.csv into Bike calculator. Added 1 and updated 4.')
+
+  const saved = JSON.parse((await storedRaw(page)) ?? 'null')
+  const byKey = (key: string) => saved.workItems.find((item: { jiraIssueKey: string }) => item.jiraIssueKey === key)
+  expect(byKey('LONG-1')).toMatchObject({
+    title: appendedTitle,
+    description: `Keep my notes\n\n${appended}`,
+    acceptanceCriteria: ['Stops safely'],
+    sprintId: 's1',
+    priority: 'low',
+    type: 'story',
+    status: 'ready',
+  })
+  expect(byKey('LONG-2')).toMatchObject({ title: alreadyTitle, description: already })
+  expect(byKey('LONG-2').description.split(alreadySummary)).toHaveLength(2)
+  expect(byKey('LONG-3')).toMatchObject({
+    title: addedTitle,
+    description: `Jira issue LONG-3\n\n${addedSummary}`,
+    status: 'backlog',
+    sprintId: null,
+  })
+  expect(byKey('LONG-4')).toMatchObject({
+    title: exactTitle,
+    description: 'Leave the short one',
+    acceptanceCriteria: ['Still here'],
+  })
+  expect(byKey('LONG-5')).toMatchObject({
+    title: emptyTitle,
+    description: emptySummary,
+  })
+
+  await uploadCsv(page, 'with-description.csv', [
+    'Summary,Issue key,Description',
+    `${appended},long-1,Fresh notes`,
+  ].join('\n'))
+  await page.getByLabel('Destination project').selectOption({ label: 'Bike calculator' })
+  await expect(page.getByText('0 to add and 1 to update.')).toBeVisible()
+  await page.getByRole('button', { name: 'Import Jira issues' }).click()
+  await expect(page.getByRole('status')).toHaveText('Imported with-description.csv into Bike calculator. Added 0 and updated 1.')
+
+  const after = JSON.parse((await storedRaw(page)) ?? 'null')
+  expect(after.workItems.find((item: { id: string }) => item.id === 'w-notes')).toMatchObject({
+    title: appendedTitle,
+    description: `Jira issue long-1\n\n${appended}\n\nFresh notes`,
+    acceptanceCriteria: ['Stops safely'],
+    sprintId: 's1',
+    priority: 'low',
+    status: 'ready',
+  })
+  expect(after.workItems.find((item: { id: string }) => item.id === 'w-already').description).toBe(already)
+
+  await page.goto('/projects/p1?sprint=all')
+  const notes = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: appendedTitle, exact: true }) })
+  const kept = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: exactTitle, exact: true }) })
+  const added = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: addedTitle, exact: true }) })
+  await expect(notes.getByText('Sprint: Sprint 1')).toBeVisible()
+  await notes.getByText('Details and sprint').click()
+  await expect(notes.getByText('Fresh notes')).toBeVisible()
+  await expect(notes.getByText(appended)).toBeVisible()
+  await expect(notes.getByText('Keep my notes')).toHaveCount(0)
+  await expect(notes.getByText('Stops safely')).toBeVisible()
+  await kept.getByText('Details and sprint').click()
+  await expect(kept.getByText('Leave the short one')).toBeVisible()
+  await added.getByText('Details and sprint').click()
+  await expect(added.getByText('Jira issue LONG-3')).toBeVisible()
+  await expect(added.getByText(addedSummary)).toBeVisible()
+})

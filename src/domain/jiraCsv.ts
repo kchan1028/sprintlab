@@ -1,9 +1,10 @@
 import type { Priority, Status } from './types'
-import { emptyWorkItemInput, validateWorkItem, type WorkItemInput } from './workItem'
+import { emptyWorkItemInput, validateWorkItem, WORK_ITEM_TITLE_MAX, type WorkItemInput } from './workItem'
 
 export interface JiraIssue {
   key: string
   input: Pick<WorkItemInput, 'title'> & Partial<Pick<WorkItemInput, 'type' | 'description' | 'priority'>>
+  fullSummary?: string
   status?: Status
   assignee?: string | null
 }
@@ -71,16 +72,26 @@ export function checkJiraCsv(text: string): JiraCheck {
       return { ok: false, message: `Issue ${issueKey} appears more than once in the CSV.` }
     }
     seen.add(normalizedKey)
-    const input: JiraIssue['input'] = { title: row[summary].trim() }
+    const fullSummary = row[summary].trim()
+    const shortenTitle = fullSummary.length > WORK_ITEM_TITLE_MAX
+    const title = shortenTitle
+      ? fullSummary.slice(0, WORK_ITEM_TITLE_MAX - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd() + '…'
+      : fullSummary
+    const input: JiraIssue['input'] = { title }
     if (issueType >= 0) input.type = row[issueType].trim().toLowerCase() === 'bug' ? 'bug' : 'story'
     if (description >= 0) {
-      input.description = ['Jira issue ' + issueKey, row[description].trim()].filter(Boolean).join('\n\n')
+      input.description = [
+        'Jira issue ' + issueKey,
+        shortenTitle ? fullSummary : '',
+        row[description].trim(),
+      ].filter(Boolean).join('\n\n')
     }
     if (priority >= 0) input.priority = priorities.get(row[priority].trim().toLowerCase()) ?? 'medium'
     const error = validateWorkItem({ ...emptyWorkItemInput(), ...input }).title
     if (error) return { ok: false, message: `Check the summary for ${issueKey}. ${error}` }
     issues.push({
       key: normalizedKey,
+      ...(shortenTitle && description < 0 ? { fullSummary } : {}),
       ...(assignee >= 0 && { assignee: row[assignee].trim() || null }),
       input,
       status: status < 0 ? undefined : statuses.get(row[status].trim().toLowerCase()) ?? 'backlog',

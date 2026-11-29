@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkJiraCsv } from './jiraCsv'
+import { WORK_ITEM_TITLE_MAX } from './workItem'
 
 describe('Jira issue exports', () => {
   it('handles BOM, CRLF, reordered columns, multiline fields and repeated unused headers', () => {
@@ -31,6 +32,30 @@ describe('Jira issue exports', () => {
     })
   })
 
+  it.each([true, false])('preserves long summaries when the Description column is present: %s', (withDescription) => {
+    const prefix = 'x'.repeat(WORK_ITEM_TITLE_MAX - 2)
+    const fullSummary = prefix + '🚲 details'
+    const otherTitle = 'y'.repeat(WORK_ITEM_TITLE_MAX)
+    const result = checkJiraCsv(withDescription
+      ? `Summary,Issue key,Description\n${fullSummary},ABC-1,Original description\n${otherTitle},ABC-2,`
+      : `Summary,Issue key\n${fullSummary},ABC-1\n${otherTitle},ABC-2`)
+
+    expect(result).toMatchObject({
+      ok: true,
+      issues: [
+        {
+          key: 'ABC-1',
+          ...(!withDescription && { fullSummary }),
+          input: {
+            title: prefix + '…',
+            ...(withDescription && { description: `Jira issue ABC-1\n\n${fullSummary}\n\nOriginal description` }),
+          },
+        },
+        { key: 'ABC-2', input: { title: otherTitle } },
+      ],
+    })
+  })
+
   it.each([
     ['', /no issues/],
     [' \r\n', /no issues/],
@@ -41,7 +66,6 @@ describe('Jira issue exports', () => {
     ['Summary,Issue key\nMissing key,', /empty issue key/],
     ['Summary,Issue key\nFirst,ABC-1\nSecond,abc-1', /more than once/],
     ['Summary,Issue key\n,ABC-1', /Title is required/],
-    [`Summary,Issue key\n${'x'.repeat(121)},ABC-1`, /120 characters/],
   ])('rejects invalid CSV without returning work items', (csv, message) => {
     expect(checkJiraCsv(csv)).toEqual({ ok: false, message: expect.stringMatching(message) })
   })
