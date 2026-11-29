@@ -25,7 +25,7 @@ export function slugify(text: string, max = Infinity): string {
 
 /** The Jira key when the story came from Jira, otherwise the first 8 characters of its id. */
 export function storyTicket(item: WorkItem): string {
-  return item.jiraIssueKey ?? item.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8)
+  return item.jiraIssueKey ?? item.id.slice(0, 8)
 }
 
 /** The SprintLab assignee's name, else the Jira assignee, else "Unassigned". */
@@ -42,6 +42,12 @@ export function storyExportFilename(item: WorkItem, assigneeName: string): strin
   return `sprintlab-${assignee}-${ticket}-${title}.md`
 }
 
+/** One checklist entry. Continuation lines are indented so they stay inside the item's checkbox. */
+function checklistItem(criterion: string): string {
+  const [first, ...rest] = criterion.trim().split(/\r?\n/)
+  return [`- [ ] ${first}`, ...rest.map((line) => (line.trim() ? `  ${line}` : ''))].join('\n')
+}
+
 interface StoryContext {
   assigneeName: string
   projectName: string
@@ -51,7 +57,7 @@ interface StoryContext {
 /** A readable Markdown copy of one story, for pasting into a ticket, doc or PR. */
 export function storyToMarkdown(item: WorkItem, { assigneeName, projectName, sprintName }: StoryContext): string {
   const criteria = item.acceptanceCriteria.length
-    ? item.acceptanceCriteria.map((criterion) => `- [ ] ${criterion}`)
+    ? item.acceptanceCriteria.map(checklistItem)
     : ['No acceptance criteria yet.']
   return [
     `# ${item.title.replace(/\s*\n\s*/g, ' ')}`,

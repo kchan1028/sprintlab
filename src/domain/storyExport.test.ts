@@ -43,6 +43,11 @@ describe('storyTicket', () => {
 
   it('falls back to the first 8 characters of the id', () => {
     expect(storyTicket(item())).toBe('3f9a2c1b')
+    expect(storyTicket(item({ id: 'abc-def-123' }))).toBe('abc-def-')
+  })
+
+  it('slugs a short id that contains punctuation in the filename', () => {
+    expect(storyExportFilename(item({ id: 'abc-def-123' }), 'Unassigned')).toBe('sprintlab-unassigned-abc-def-add-dark-mode.md')
   })
 })
 
@@ -124,6 +129,15 @@ describe('storyToMarkdown', () => {
     expect(md).toContain('- Sprint: No sprint')
     expect(md).toContain('## Description\n\nNo description.')
     expect(md).toContain('## Acceptance criteria\n\nNo acceptance criteria yet.')
+  })
+
+  it('keeps multi-line criteria inside their checklist item', () => {
+    const md = storyToMarkdown(item({ acceptanceCriteria: ['Shows an error\n\nWith a retry\n- not a new item', 'Second'] }), {
+      assigneeName: 'Unassigned',
+      projectName: 'P',
+      sprintName: null,
+    })
+    expect(md).toContain('- [ ] Shows an error\n\n  With a retry\n  - not a new item\n- [ ] Second\n')
   })
 
   it('keeps a one-line title even if it contains line breaks', () => {
