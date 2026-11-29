@@ -99,10 +99,12 @@ test('hover colors stay off when the pointer cannot hover', async ({ browser, ba
     const primary = page.getByRole('button', { name: 'New project' })
     await page.getByLabel('Appearance').selectOption('light')
     await primary.hover()
+    expect(await primary.evaluate((element) => element.matches(':hover'))).toBe(true)
     await expect(primary).toHaveCSS('background-color', LIGHT_PRIMARY)
     await expect(primary).toHaveCSS('color', WHITE)
     await page.getByLabel('Appearance').selectOption('dark')
     await primary.hover()
+    expect(await primary.evaluate((element) => element.matches(':hover'))).toBe(true)
     await expect(primary).toHaveCSS('background-color', DARK_PRIMARY)
     await expect(primary).toHaveCSS('color', INK)
   } finally {
@@ -168,7 +170,13 @@ test('the current page keeps its fill and accent underline', async ({ page }) =>
     const accent = appearance === 'light' ? LIGHT_PRIMARY : DARK_PRIMARY
     const subtle = appearance === 'light' ? LIGHT_SUBTLE : DARK_SUBTLE
     await expect(current).toHaveCSS('background-color', subtle)
-    await expect(current).toHaveCSS('box-shadow', new RegExp(`${accent.replaceAll('(', '\\(').replaceAll(')', '\\)')}.*-2px.*inset|-2px.*inset.*${accent.replaceAll('(', '\\(').replaceAll(')', '\\)')}`))
+    const shadow = await current.evaluate((element) => {
+      const view = element.ownerDocument.defaultView
+      if (!view) throw new Error('missing window')
+      return view.getComputedStyle(element).boxShadow
+    })
+    expect(shadow).toContain(accent)
+    expect(shadow).toContain('0px -2px 0px 0px')
   }
 })
 
