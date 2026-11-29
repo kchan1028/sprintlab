@@ -3,10 +3,14 @@ import { Link } from 'react-router'
 import { createWorkItem, emptyWorkItemInput, toWorkItemInput, updateWorkItem } from '../../domain/workItem'
 import { useAppData } from '../../state/useAppData'
 import { MAX_IMPORT_BYTES } from './importFile'
-import { checkJiraCsv, type JiraIssue } from './jiraCsv'
-import { planJiraImport } from './jiraImportPlan'
+import { checkJiraCsv, type JiraIssue } from '../../domain/jiraCsv'
+import { planJiraImport } from '../../domain/jiraImportPlan'
 
 type Preview = { fileName: string; issues: JiraIssue[] }
+
+function currentTimestamp(): string {
+  return new Date().toISOString()
+}
 
 export function JiraImportSection({ announce }: { announce: (message: string) => void }) {
   const { data, dispatch } = useAppData()
@@ -44,7 +48,7 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
 
   function confirmImport() {
     if (!preview || !project || !plan || plan.ambiguousKeys.length) return
-    const now = new Date().toISOString()
+    const now = currentTimestamp()
     const added = plan.added.map((issue) => ({
       ...createWorkItem({
         ...emptyWorkItemInput(),
