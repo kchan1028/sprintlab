@@ -362,6 +362,28 @@ test('disclosure summaries and board columns keep the dark secondary colors @smo
   await expect(summary).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 })
 
+test('dark mode recesses the current sprint under raised work cards @smoke', async ({ page }) => {
+  await openDemo(page)
+  const sprint = page.getByRole('region', { name: 'Sprints', exact: true })
+  const card = page.locator('.card').first()
+  await expect(card).toBeVisible()
+
+  await page.getByLabel('Appearance').selectOption('light')
+  await expect(sprint).toHaveCSS('background-color', LIGHT_SURFACE)
+  await expect(card).toHaveCSS('background-color', LIGHT_SURFACE)
+  await expect(sprint).toHaveCSS('border-top-color', LIGHT_BORDER)
+  await expect(card).toHaveCSS('border-top-color', LIGHT_BORDER)
+
+  await page.getByLabel('Appearance').selectOption('dark')
+  await expect(sprint).toHaveCSS('background-color', DARK_SUBTLE)
+  await expect(card).toHaveCSS('background-color', DARK_SURFACE)
+  await expect(page.locator('body')).toHaveCSS('background-color', DARK_CANVAS)
+  await expect(sprint).toHaveCSS('border-top-color', DARK_BORDER)
+  await expect(card).toHaveCSS('border-top-color', DARK_BORDER)
+  expect(contrast(DARK_SUBTLE, DARK_CANVAS)).toBeGreaterThan(1)
+  expect(contrast(DARK_SURFACE, DARK_CANVAS)).toBeGreaterThan(contrast(DARK_SUBTLE, DARK_CANVAS))
+})
+
 test('an unhovered danger button keeps its resting fill', async ({ page }) => {
   await openDemo(page)
   await page.getByRole('button', { name: 'Delete project', exact: true }).click()
