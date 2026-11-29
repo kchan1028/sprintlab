@@ -17,20 +17,33 @@ export function DataPage() {
   useDocumentTitle('Your data')
   const { data, dispatch } = useAppData()
   const [importState, setImportState] = useState<ImportState>({ kind: 'idle' })
-  const [status, setStatus] = useState<string | null>(null)
+  const [status, setStatus] = useState<{ message: string; location: 'page' | 'jira' } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const statusRef = useRef<HTMLParagraphElement>(null)
   const addDemo = useAddDemo()
 
+  function setPageStatus(message: string) {
+    setStatus({ message, location: 'page' })
+  }
+
+  function announceJira(message: string | null) {
+    if (message === null) {
+      setStatus((previous) => previous?.location === 'jira' ? null : previous)
+      return
+    }
+    setStatus({ message, location: 'jira' })
+    requestAnimationFrame(() => statusRef.current?.scrollIntoView?.({ block: 'nearest' }))
+  }
+
   function announce(message: string) {
-    setStatus(message)
+    setPageStatus(message)
     requestAnimationFrame(() => statusRef.current?.focus())
   }
 
   function exportAll() {
     const name = backupFilename()
     downloadText(name, JSON.stringify(data, null, 2))
-    setStatus(`Downloaded ${name} with ${summarize(data)}.`)
+    setPageStatus(`Downloaded ${name} with ${summarize(data)}.`)
   }
 
   async function handleFile(event: ChangeEvent<HTMLInputElement>) {
@@ -74,6 +87,12 @@ export function DataPage() {
     announce(message)
   }
 
+  const statusMessage = (
+    <p ref={statusRef} tabIndex={-1} role="status" className={status ? 'announcement' : 'visually-hidden'}>
+      {status?.message}
+    </p>
+  )
+
   return (
     <section aria-labelledby="data-heading">
       <h2 id="data-heading">Your data</h2>
@@ -82,9 +101,7 @@ export function DataPage() {
         The optional story drafter sends only the request and project context you submit.
       </p>
 
-      <p ref={statusRef} tabIndex={-1} role="status" className={status ? 'announcement' : 'visually-hidden'}>
-        {status}
-      </p>
+      {status?.location !== 'jira' && statusMessage}
 
       <section aria-labelledby="export-heading" className="data-section">
         <h3 id="export-heading">Export</h3>
@@ -153,8 +170,8 @@ export function DataPage() {
         </button>
       </section>
 
-      <AssigneesSection announce={setStatus} />
-      <JiraImportSection announce={setStatus} />
+      <AssigneesSection announce={setPageStatus} />
+      <JiraImportSection announce={announceJira} confirmation={status?.location === 'jira' ? statusMessage : null} />
     </section>
   )
 }

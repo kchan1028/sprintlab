@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { createWorkItem, emptyWorkItemInput, toWorkItemInput, updateWorkItem } from '../../domain/workItem'
 import { useAppData } from '../../state/useAppData'
@@ -19,7 +19,10 @@ function currentTimestamp(): string {
   return new Date().toISOString()
 }
 
-export function JiraImportSection({ announce }: { announce: (message: string) => void }) {
+export function JiraImportSection({ announce, confirmation }: {
+  announce: (message: string | null) => void
+  confirmation: ReactNode
+}) {
   const { data, dispatch } = useAppData()
   const [preview, setPreview] = useState<Preview | null>(null)
   const [error, setError] = useState('')
@@ -39,6 +42,7 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
     setError('')
     setReading(false)
     if (!file) return
+    announce(null)
     if (file.size > MAX_IMPORT_BYTES) {
       setError(`Choose a Jira CSV file no larger than ${MAX_IMPORT_SIZE_LABEL}.`)
       return
@@ -107,6 +111,7 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
           />
         </div>
       )}
+      {confirmation}
       {reading && <p aria-live="polite">Reading Jira CSV…</p>}
       {error && <p id="jira-import-error" className="field-error" role="alert">{error}</p>}
       {preview && (
