@@ -1,0 +1,141 @@
+import { useRef, useState, type ChangeEvent } from 'react'
+import { Link } from 'react-router'
+import { createWorkItem, emptyWorkItemInput, toWorkItemInput, updateWorkItem } from '../../domain/workItem'
+import { useAppData } from '../../state/useAppData'
+import { MAX_IMPORT_BYTES, MAX_IMPORT_SIZE_LABEL } from './importFile'
+import { checkJiraCsv, type JiraIssue } from '../../domain/jiraCsv'
+import { planJiraImport } from '../../domain/jiraImportPlan'
+
+type Preview = { fileName: string; issues: JiraIssue[] }
+
+function currentTimestamp(): string {
+  return new Date().toISOString()
+}
+
+export function JiraImportSection({ announce }: { announce: (message: string) => void }) {
+  const { data, dispatch } = useAppData()
+  const [preview, setPreview] = useState<Preview | null>(null)
+  const [error, setError] = useState('')
+  const [reading, setReading] = useState(false)
+  const [projectId, setProjectId] = useState('')
+  const fileInput = useRef<HTMLInputElement>(null)
+  const latestRead = useRef(0)
+  const project = data.projects.find((candidate) => candidate.id === projectId)
+
+  const plan = preview && project ? planJiraImport(preview.issues, data.workItems, project.id, data.sprints) : null
+
+  async function readFile(event: ChangeEvent<HTMLInputElement>) {
+    const read = ++latestRead.current
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    setPreview(null)
+    setError('')
+    setReading(false)
+    if (!file) return
+    if (file.size > MAX_IMPORT_BYTES) {
+      setError(`Choose a Jira CSV file no larger than ${MAX_IMPORT_SIZE_LABEL}.`)
+      return
+    }
+
+    setReading(true)
+    try {
+      const text = await file.text()
+      if (read !== latestRead.current) return
+      const result = checkJiraCsv(text)
+      if (result.ok) setPreview({ fileName: file.name, issues: result.issues })
+      else setError(`${file.name} couldn’t be imported. ${result.message}`)
+    } catch {
+      if (read === latestRead.current) setError(`${file.name} couldn’t be read.`)
+    } finally {
+      if (read === latestRead.current) setReading(false)
+    }
+  }
+
+  function confirmImport() {
+    if (!preview || !project || !plan || plan.ambiguousKeys.length) return
+    const now = currentTimestamp()
+    const added = plan.added.map((issue) => ({
+      ...createWorkItem({
+        ...emptyWorkItemInput(),
+        description: `Jira issue ${issue.key}`,
+        ...issue.input,
+      }, project.id, crypto.randomUUID(), now),
+      jiraIssueKey: issue.key,
+      ...(issue.assignee !== undefined && { jiraAssignee: issue.assignee }),
+      status: issue.status ?? 'backlog',
+    }))
+    const updated = plan.updated.map(({ issue, item, status }) => ({
+      ...updateWorkItem(item, { ...toWorkItemInput(item), ...issue.input }, now),
+      acceptanceCriteria: item.acceptanceCriteria,
+      jiraIssueKey: issue.key,
+      ...(issue.assignee !== undefined && { jiraAssignee: issue.assignee }),
+      status,
+    }))
+    dispatch({ type: 'workItems/imported', added, updated })
+    setPreview(null)
+    fileInput.current?.focus()
+    announce(`Imported ${preview.fileName} into ${project.name}. Added ${added.length} and updated ${updated.length}.`)
+  }
+
+  return (
+    <section className="data-section" aria-labelledby="jira-import-heading">
+      <h3 id="jira-import-heading">Import from Jira</h3>
+      <p id="jira-import-help">Add or update Jira issues in a SprintLab project. In Jira, export CSV (All fields) using commas.</p>
+      {data.projects.length === 0 ? (
+        <p><Link to="/">Create a project</Link> to import its first issues.</p>
+      ) : (
+        <div className="field">
+          <label htmlFor="jira-file">Jira CSV file (.csv)</label>
+          <input
+            id="jira-file"
+            ref={fileInput}
+            type="file"
+            accept=".csv,text/csv"
+            aria-describedby={error ? 'jira-import-error' : 'jira-import-help'}
+            onChange={readFile}
+          />
+        </div>
+      )}
+      {reading && <p aria-live="polite">Reading Jira CSV…</p>}
+      {error && <p id="jira-import-error" className="field-error" role="alert">{error}</p>}
+      {preview && (
+        <section aria-labelledby="jira-preview-heading">
+          <h4 id="jira-preview-heading" aria-live="polite">{issueCount(preview.issues.length)} ready to import from {preview.fileName}</h4>
+          <div className="field">
+            <label htmlFor="jira-project">Destination project</label>
+            <select id="jira-project" value={project?.id ?? ''} onChange={(event) => setProjectId(event.target.value)}>
+              <option value="">Choose a project</option>
+              {data.projects.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </div>
+          {plan && (
+            <div aria-live="polite">
+              {plan.ambiguousKeys.length > 0 ? (
+                <p className="field-error">
+                  This project has multiple work items for {plan.ambiguousKeys.join(', ')}.
+                  Keep one work item per Jira key before importing.
+                </p>
+              ) : (
+                <p>{plan.added.length} to add and {plan.updated.length} to update.</p>
+              )}
+              {plan.updated.length > 0 && (
+                <p>Matching issues overwrite the fields included in the CSV. Sprint assignments and acceptance criteria are kept. Items in completed sprints keep their current status.</p>
+              )}
+            </div>
+          )}
+          <div className="actions">
+            <button type="button" disabled={!plan || plan.ambiguousKeys.length > 0} onClick={confirmImport}>Import Jira issues</button>
+            <button type="button" onClick={() => {
+              setPreview(null)
+              fileInput.current?.focus()
+            }}>Cancel Jira import</button>
+          </div>
+        </section>
+      )}
+    </section>
+  )
+}
+
+function issueCount(count: number): string {
+  return count === 1 ? '1 issue' : `${count} issues`
+}

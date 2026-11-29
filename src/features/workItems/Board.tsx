@@ -1,10 +1,11 @@
 import type { RefObject } from 'react'
-import type { Sprint, Status, WorkItem } from '../../domain/types'
+import type { Assignee, Sprint, Status, WorkItem } from '../../domain/types'
 import { SPRINT_STATE_LABELS } from '../../domain/sprint'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, TYPE_LABELS } from '../../domain/workItem'
 
 interface BoardProps {
   items: WorkItem[]
+  assignees: Assignee[]
   /** All of the project's sprints; completed ones only appear on items already in them. */
   sprints: Sprint[]
   /** Planned and active sprints that items can be moved into. */
@@ -29,6 +30,7 @@ function sprintOptionLabel(sprint: Sprint) {
 
 export function Board({
   items,
+  assignees,
   sprints,
   assignable,
   pendingFocus,
@@ -38,6 +40,7 @@ export function Board({
   onEdit,
   editButtonRef,
 }: BoardProps) {
+  const assigneeNames = new Map(assignees.map((person) => [person.id, person.name]))
   return (
     <>
     <nav aria-label="Board columns" className="board-jump-links">
@@ -75,6 +78,8 @@ export function Board({
                       <p className="item-meta">
                         {criteriaLabel(item.acceptanceCriteria.length)}
                       </p>
+                      {item.assigneeId && <p className="item-meta">SprintLab assignee: {assigneeNames.get(item.assigneeId) ?? 'Unknown assignee'}</p>}
+                      {item.jiraAssignee !== undefined && <p className="item-meta">Jira assignee: {item.jiraAssignee ?? 'Unassigned'}</p>}
                       <div className="card-actions">
                         <label className="card-control-label" htmlFor={selectId}>Status{' '}<span className="visually-hidden">of {item.title}</span></label>
                         <select

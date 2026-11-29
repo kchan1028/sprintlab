@@ -30,6 +30,7 @@ function now() {
 
 export function WorkItemsSection({ project }: { project: Project }) {
   const { data, dispatch } = useAppData()
+  const assignees = data.assignees ?? []
   const [editing, setEditing] = useState<Editing>({ mode: 'none' })
   const [assignError, setAssignError] = useState<string | null>(null)
   const pendingFocus = useRef<string | null>(null)
@@ -122,7 +123,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
       {editing.mode === 'create' && (
         <>
           <p className="field-hint">New items start in Backlog with no sprint assigned.</p>
-          <WorkItemForm title="New work item" submitLabel="Create work item" onSubmit={handleCreate} onCancel={close} />
+          <WorkItemForm title="New work item" submitLabel="Create work item" assignees={assignees} onSubmit={handleCreate} onCancel={close} />
         </>
       )}
       {editingItem && (
@@ -130,6 +131,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
           key={editingItem.id}
           title={`Edit ${editingItem.title}`}
           submitLabel="Save changes"
+          assignees={assignees}
           initial={toWorkItemInput(editingItem)}
           onSubmit={(input) => handleUpdate(editingItem, input)}
           onCancel={close}
@@ -171,6 +173,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
 
       <Board
         items={visibleItems}
+        assignees={assignees}
         sprints={sprints}
         assignable={assignable}
         pendingFocus={pendingFocus}

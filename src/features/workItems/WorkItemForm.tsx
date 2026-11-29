@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
-import type { Priority, WorkItemType } from '../../domain/types'
+import { Link } from 'react-router'
+import type { Assignee, Priority, WorkItemType } from '../../domain/types'
 import {
   PRIORITIES,
   PRIORITY_LABELS,
@@ -15,6 +16,7 @@ interface WorkItemFormProps {
   title: string
   submitLabel: string
   initial?: WorkItemInput
+  assignees?: Assignee[]
   onSubmit: (input: WorkItemInput) => void
   onCancel: () => void
 }
@@ -24,7 +26,7 @@ interface CriterionRow {
   text: string
 }
 
-export function WorkItemForm({ title, submitLabel, initial, onSubmit, onCancel }: WorkItemFormProps) {
+export function WorkItemForm({ title, submitLabel, initial, assignees, onSubmit, onCancel }: WorkItemFormProps) {
   const id = useId()
   const start = initial ?? emptyWorkItemInput()
   // Initial rows use keys 0..n-1; rows added later continue from n. Only read in event handlers.
@@ -33,6 +35,7 @@ export function WorkItemForm({ title, submitLabel, initial, onSubmit, onCancel }
   const [type, setType] = useState<WorkItemType>(start.type)
   const [itemTitle, setItemTitle] = useState(start.title)
   const [priority, setPriority] = useState<Priority>(start.priority)
+  const [assigneeId, setAssigneeId] = useState(start.assigneeId ?? '')
   const [description, setDescription] = useState(start.description)
   const [criteria, setCriteria] = useState<CriterionRow[]>(() =>
     start.acceptanceCriteria.map((text, key) => ({ key, text })),
@@ -62,6 +65,7 @@ export function WorkItemForm({ title, submitLabel, initial, onSubmit, onCancel }
       title: itemTitle,
       description,
       priority,
+      ...(assignees && { assigneeId: assigneeId || null }),
       acceptanceCriteria: criteria.map((r) => r.text),
     }
     const found = validateWorkItem(input)
@@ -124,6 +128,20 @@ export function WorkItemForm({ title, submitLabel, initial, onSubmit, onCancel }
           ))}
         </select>
       </div>
+
+      {assignees && (
+        <div className="field">
+          <label htmlFor={`${id}-assignee`}>SprintLab assignee</label>
+          <select id={`${id}-assignee`} value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)}>
+            <option value="">Unassigned</option>
+            {assigneeId && !assignees.some((person) => person.id === assigneeId) && (
+              <option value={assigneeId}>Unknown assignee</option>
+            )}
+            {assignees.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+          </select>
+          {!assignees.length && <p className="field-hint"><Link to="/data">Add an assignee in Your data</Link>.</p>}
+        </div>
+      )}
 
       <div className="field">
         <label htmlFor={`${id}-description`}>Description</label>

@@ -16,11 +16,19 @@ export interface Project {
   updatedAt: Timestamp
 }
 
+export interface Assignee {
+  id: string
+  name: string
+}
+
 export interface WorkItem {
   id: string
   projectId: string
   type: WorkItemType
   title: string
+  jiraIssueKey?: string
+  jiraAssignee?: string | null
+  assigneeId?: string | null
   description: string
   priority: Priority
   acceptanceCriteria: string[]
@@ -52,6 +60,7 @@ export interface Sprint {
 export interface AppData {
   schemaVersion: number
   projects: Project[]
+  assignees?: Assignee[]
   workItems: WorkItem[]
   sprints: Sprint[]
 }

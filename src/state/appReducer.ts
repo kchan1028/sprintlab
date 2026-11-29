@@ -1,13 +1,15 @@
 import { deleteProject } from '../domain/deletion'
-import type { AppData, Project, Sprint, WorkItem } from '../domain/types'
+import type { AppData, Assignee, Project, Sprint, WorkItem } from '../domain/types'
 
 export type AppAction =
+  | { type: 'assignee/created'; assignee: Assignee }
   | { type: 'project/created'; project: Project }
   | { type: 'project/updated'; project: Project }
   | { type: 'workItem/created'; workItem: WorkItem }
   | { type: 'workItem/updated'; workItem: WorkItem }
   /** Adds several work items in one save, e.g. accepted AI drafts. */
   | { type: 'workItems/added'; workItems: WorkItem[] }
+  | { type: 'workItems/imported'; added: WorkItem[]; updated: WorkItem[] }
   | { type: 'sprint/created'; sprint: Sprint }
   | { type: 'sprint/updated'; sprint: Sprint }
   /** Removes a project with its work items and sprints. */
@@ -25,6 +27,8 @@ function replaceById<T extends { id: string }>(list: T[], next: T): T[] {
 
 export function appReducer(state: AppData, action: AppAction): AppData {
   switch (action.type) {
+    case 'assignee/created':
+      return { ...state, assignees: [...(state.assignees ?? []), action.assignee] }
     case 'project/created':
       return { ...state, projects: [...state.projects, action.project] }
     case 'project/updated':
@@ -46,6 +50,13 @@ export function appReducer(state: AppData, action: AppAction): AppData {
       return { ...state, workItems: replaceById(state.workItems, action.workItem) }
     case 'workItems/added':
       return { ...state, workItems: [...state.workItems, ...action.workItems] }
+    case 'workItems/imported': {
+      const updated = new Map(action.updated.map((item) => [item.id, item]))
+      return {
+        ...state,
+        workItems: [...state.workItems.map((item) => updated.get(item.id) ?? item), ...action.added],
+      }
+    }
     case 'sprint/created':
       return { ...state, sprints: [...state.sprints, action.sprint] }
     case 'sprint/updated':
