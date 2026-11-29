@@ -14,6 +14,7 @@ describe('Jira issue exports', () => {
       issues: [
         {
           key: 'BIKE-1',
+          comments: [],
           input: {
             title: 'Fix "front", brake', description: 'Jira issue BIKE-1\n\nFirst line\r\nSecond line',
             priority: 'critical', type: 'bug',
@@ -22,6 +23,7 @@ describe('Jira issue exports', () => {
         },
         {
           key: 'BIKE-2',
+          comments: [],
           input: {
             title: 'Check tires', description: 'Jira issue BIKE-2',
             priority: 'medium', type: 'story',
@@ -44,43 +46,32 @@ describe('Jira issue exports', () => {
       issues: [
         {
           key: 'BIKE-1',
-          input: {
-            description: 'Jira issue BIKE-1\n\nPad worn\n\nJira comments\n\n04/Sep/24 10:15 AM — Jane Doe\nReplace the pads\n\n05/Sep/24 9:00 AM — 712020:abc\nSecond; still one comment',
-          },
+          comments: [
+            '04/Sep/24 10:15 AM — Jane Doe\nReplace the pads',
+            '05/Sep/24 9:00 AM — 712020:abc\nSecond; still one comment',
+          ],
+          input: { description: 'Jira issue BIKE-1\n\nPad worn' },
         },
-        { key: 'BIKE-2', input: { description: 'Jira issue BIKE-2' } },
-        { key: 'BIKE-3', input: { description: 'Jira issue BIKE-3\n\nJira comments\n\nJust a note' } },
+        { key: 'BIKE-2', comments: [], input: { description: 'Jira issue BIKE-2' } },
+        { key: 'BIKE-3', comments: ['Just a note'], input: { description: 'Jira issue BIKE-3' } },
       ],
     })
   })
 
-  it('saves comments when the export has no Description column', () => {
+  it('keeps comments off the description when the export has no Description column', () => {
     const entry = '01/Jan/24 9:00 AM\nLooks good'
-    const result = checkJiraCsv('Summary,Issue key,Comment\nCheck tires,BIKE-3,01/Jan/24 9:00 AM;;Looks good\n')
+    const sameTime = '01/Jan/24 9:00 AM — Sam\nSecond comment'
+    const result = checkJiraCsv(
+      'Summary,Issue key,Comment,Comment\n' +
+      `Check tires,BIKE-3,01/Jan/24 9:00 AM;;${entry.split('\n')[1]},"01/Jan/24 9:00 AM;Sam;Second comment"\n`,
+    )
     expect(result).toMatchObject({
       ok: true,
-      issues: [{ key: 'BIKE-3', comments: [entry], input: { title: 'Check tires' } }],
+      issues: [{ key: 'BIKE-3', comments: [entry, sameTime], input: { title: 'Check tires' } }],
     })
     if (!result.ok) return
-    const [issue] = result.issues
-    expect(jiraImportDescription(issue)).toBe(`Jira issue BIKE-3\n\nJira comments\n\n${entry}`)
-    expect(jiraImportDescription(issue, 'Keep my notes')).toBe(`Keep my notes\n\nJira comments\n\n${entry}`)
-    const existing = [
-      'Keep my notes',
-      'Jira comments',
-      '01/Jan/24 9:00 AM\nOld wording',
-      '02/Jan/24 9:00 AM — Sam\nUnchanged',
-      'Added after the comments',
-    ].join('\n\n')
-    expect(jiraImportDescription(issue, existing)).toBe([
-      'Keep my notes',
-      'Jira comments',
-      entry,
-      '02/Jan/24 9:00 AM — Sam\nUnchanged',
-      'Added after the comments',
-    ].join('\n\n'))
-    expect(jiraImportDescription(issue, `Talked about Jira comments yesterday\n\n${entry}`)).toBe(
-      `Talked about Jira comments yesterday\n\n${entry}`,
+    expect(jiraImportDescription(result.issues[0], 'Keep my notes\n\nJira comments\n\nOld text')).toBe(
+      'Keep my notes\n\nJira comments\n\nOld text',
     )
   })
 

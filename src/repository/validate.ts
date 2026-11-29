@@ -25,6 +25,7 @@ export function isWorkItem(v: unknown): v is WorkItem {
     isStr(v.title) &&
     (v.jiraIssueKey === undefined || (isStr(v.jiraIssueKey) && v.jiraIssueKey.trim().length > 0)) &&
     (v.jiraAssignee == null || isStr(v.jiraAssignee)) &&
+    (v.jiraComments === undefined || (Array.isArray(v.jiraComments) && v.jiraComments.every((entry) => isStr(entry) && entry.trim().length > 0))) &&
     (v.assigneeId == null || isStr(v.assigneeId)) &&
     isStr(v.description) &&
     oneOf(v.priority, ['low', 'medium', 'high', 'critical']) &&

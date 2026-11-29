@@ -136,6 +136,14 @@ export function Board({
                         </select>
                         </div>
                         {item.description && <p className="item-description">{item.description}</p>}
+                        {item.jiraComments && item.jiraComments.length > 0 && (
+                          <>
+                            <h5>Jira comments</h5>
+                            <ul className="item-criteria">
+                              {item.jiraComments.map((comment, index) => <li key={index} className="item-description">{comment}</li>)}
+                            </ul>
+                          </>
+                        )}
                         {item.acceptanceCriteria.length > 0 ? (
                           <ul className="item-criteria">
                             {item.acceptanceCriteria.map((criterion, index) => <li key={index}>{criterion}</li>)}

@@ -67,6 +67,7 @@ export function JiraImportSection({ announce, confirmation }: {
       }, project.id, crypto.randomUUID(), now),
       jiraIssueKey: issue.key,
       ...(issue.assignee !== undefined && { jiraAssignee: issue.assignee }),
+      ...(issue.comments !== undefined && { jiraComments: issue.comments }),
       status: issue.status ?? 'backlog',
     }))
     const updated = plan.updated.map(({ issue, item, status }) => ({
@@ -78,6 +79,7 @@ export function JiraImportSection({ announce, confirmation }: {
       acceptanceCriteria: item.acceptanceCriteria,
       jiraIssueKey: issue.key,
       ...(issue.assignee !== undefined && { jiraAssignee: issue.assignee }),
+      ...(issue.comments !== undefined && { jiraComments: issue.comments }),
       status,
     }))
     dispatch({ type: 'workItems/imported', added, updated })
@@ -90,7 +92,7 @@ export function JiraImportSection({ announce, confirmation }: {
   return (
     <section className="data-section" aria-labelledby="jira-import-heading">
       <h3 id="jira-import-heading">Import from Jira</h3>
-      <p id="jira-import-help">Add or update Jira issues in a SprintLab project. In Jira, export CSV (All fields) using commas. Comments are saved in each work item’s description.</p>
+      <p id="jira-import-help">Add or update Jira issues in a SprintLab project. In Jira, export CSV (All fields) using commas. Comments are saved on the work item, separate from its description.</p>
       {data.projects.length === 0 ? (
         <p><Link to="/">Create a project</Link> to import its first issues.</p>
       ) : (
