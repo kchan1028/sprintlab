@@ -4,6 +4,7 @@ import { backupFilename, downloadText } from '../../lib/download'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useAppData } from '../../state/useAppData'
 import { MAX_IMPORT_BYTES, TOO_LARGE_MESSAGE, checkImport, summarize } from './importFile'
+import { JiraImportSection } from './JiraImportSection'
 import { useAddDemo } from './useAddDemo'
 
 type ImportState =
@@ -153,6 +154,7 @@ export function DataPage() {
         </button>
       </section>
 
+      <JiraImportSection announce={announce} />
     </section>
   )
 }

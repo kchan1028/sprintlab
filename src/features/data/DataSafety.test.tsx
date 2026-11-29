@@ -176,3 +176,97 @@ describe('accessibility of the new screens', () => {
     expect(await axeViolations()).toEqual([])
   })
 })
+
+describe('Jira CSV import', () => {
+  const jiraFile = () => new File(
+    ['Summary,Issue key,Issue Type,Status\nFix brakes,BIKE-53,Bug,Done'],
+    'issues.csv',
+    { type: 'text/csv' },
+  )
+
+  it('previews and appends items only to the selected project after confirmation', async () => {
+    const user = userEvent.setup()
+    renderApp('/data')
+    await user.upload(screen.getByLabelText('Jira CSV file (.csv)'), jiraFile())
+    expect(await screen.findByText('1 issue ready to import from issues.csv')).toBeInTheDocument()
+    const confirm = screen.getByRole('button', { name: 'Import Jira issues' })
+    expect(confirm).toBeDisabled()
+    await user.selectOptions(screen.getByLabelText('Destination project'), 'p2')
+    expect(stored()).toEqual(current)
+    expect(await axeViolations()).toEqual([])
+    await user.click(confirm)
+    expect(stored()).toEqual({
+      ...current,
+      workItems: [...current.workItems, expect.objectContaining({
+        title: 'Fix brakes', type: 'bug', projectId: 'p2', status: 'done',
+        description: 'Jira issue BIKE-53', sprintId: null,
+      })],
+    })
+    await waitFor(() => expect(screen.getByRole('status')).toHaveFocus())
+  })
+
+  it('updates legacy Jira items in place and preserves fields omitted on reimport', async () => {
+    const user = userEvent.setup()
+    const legacy = {
+      ...current.workItems[0], description: 'Jira issue BIKE-53\n\nOld text',
+      acceptanceCriteria: ['Stops safely'], sprintId: 's1',
+    }
+    const otherProject = { ...current.workItems[2], jiraIssueKey: 'BIKE-53' }
+    saveData({ ...current, workItems: [legacy, current.workItems[1], otherProject] })
+    renderApp('/data')
+    const upload = (csv: string) => user.upload(
+      screen.getByLabelText('Jira CSV file (.csv)'),
+      new File([csv], 'issues.csv', { type: 'text/csv' }),
+    )
+
+    await upload('Summary,Issue key,Description,Status\nFix brakes,bike-53,New text,Done\nCheck tires,BIKE-54,,')
+    await user.selectOptions(await screen.findByLabelText('Destination project'), 'p1')
+    expect(screen.getByText('1 to add and 1 to update.')).toBeInTheDocument()
+    expect(stored().workItems[0]).toEqual(legacy)
+    await user.click(screen.getByRole('button', { name: 'Import Jira issues' }))
+    const imported = stored()
+    expect(imported.workItems).toHaveLength(4)
+    expect(imported.workItems[0]).toEqual({
+      ...legacy,
+      jiraIssueKey: 'BIKE-53', title: 'Fix brakes', description: 'Jira issue bike-53\n\nNew text',
+      status: 'done', updatedAt: expect.any(String),
+    })
+    expect(imported.workItems[2]).toEqual(otherProject)
+
+    await upload('Summary,Issue key\nRetest brakes,BIKE-53')
+    expect(await screen.findByText('0 to add and 1 to update.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Import Jira issues' }))
+    expect(stored().workItems).toHaveLength(4)
+    expect(stored().workItems[0]).toEqual({
+      ...imported.workItems[0], title: 'Retest brakes', updatedAt: expect.any(String),
+    })
+  })
+
+  it('blocks an import when the destination has duplicate matches for a Jira key', async () => {
+    const user = userEvent.setup()
+    const duplicates = {
+      ...current,
+      workItems: current.workItems.map((item) => ({ ...item, description: 'Jira issue BIKE-53' })),
+    }
+    saveData(duplicates)
+    renderApp('/data')
+    await user.upload(screen.getByLabelText('Jira CSV file (.csv)'), jiraFile())
+    await user.selectOptions(await screen.findByLabelText('Destination project'), 'p1')
+    expect(screen.getByText(/multiple work items for BIKE-53/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Import Jira issues' })).toBeDisabled()
+    expect(stored()).toEqual(duplicates)
+  })
+
+  it('discards the preview on cancel and allows selecting the same file again', async () => {
+    const user = userEvent.setup()
+    renderApp('/data')
+    const input = screen.getByLabelText('Jira CSV file (.csv)')
+    const csv = jiraFile()
+    await user.upload(input, csv)
+    await user.click(await screen.findByRole('button', { name: 'Cancel Jira import' }))
+    expect(input).toHaveFocus()
+    expect(stored()).toEqual(current)
+    await user.upload(input, csv)
+    expect(await screen.findByRole('button', { name: 'Import Jira issues' })).toBeInTheDocument()
+  })
+})

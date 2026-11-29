@@ -36,7 +36,7 @@ React Router 8 in declarative mode (`BrowserRouter` + `Routes`). Cloudflare Page
 |---|---|
 | `/` | Projects list |
 | `/projects/:projectId` | Project page: sprints (create, start, complete, review and retro, item counts) and the board with five status columns. No explicit sprint filter defaults to active-sprint work if available; `?sprint=all`, `?sprint=none`, or `?sprint=<id>` overrides it (unknown id → all items; unknown project → "Project not found") |
-| `/data` | Your data: export all data as JSON, import a backup (validated, previewed, replaces everything after confirmation) |
+| `/data` | Your data: export all data as JSON, import a backup (validated, previewed, replaces everything after confirmation), or add and update Jira CSV issues by key in a selected project through `src/features/data/JiraImportSection.tsx` and `src/features/data/jiraCsv.ts` |
 | `*` | Page not found |
 
 ## Data model
