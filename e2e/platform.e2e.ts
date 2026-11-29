@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 // Source areas this spec covers, read by the agent-pipeline test map:
 // @covers src/features/data/**
 // @covers src/components/AppearanceSelect.tsx
+// @covers src/index.css
 // @covers config/**
 // @covers index.html
 
