@@ -1,6 +1,6 @@
 # Design system: SprintLab
 
-Status: warm paper palette documented from `src/index.css` on 2026-11-29. Appearance still follows light, dark, and system. Product constraints live in [PRODUCT.md](PRODUCT.md).
+Status: warm paper and cool charcoal palettes documented from `src/index.css` on 2026-11-29. Appearance still follows light, dark, and system. Product constraints live in [PRODUCT.md](PRODUCT.md).
 
 ## Overview
 
@@ -12,15 +12,15 @@ Semantic custom properties use CSS `light-dark()` with `color-scheme`. Explicit 
 
 | Role | Light | Dark |
 |---|---|---|
-| Canvas | `#f3efe6` | `#14110e` |
-| Text / surface | `#1c1915` / `#fffdf8` | `#f3efe6` / `#34302a` |
-| Muted text | `#3f3832` | `#ded2c2` |
-| Border / control border | `#ddd4c4` / `#8d8272` | `#85796c` / `#b5a695` |
+| Canvas | `#f3efe6` | `#111318` |
+| Text / surface | `#1c1915` / `#fffdf8` | `#e9edf4` / `#1e232c` |
+| Muted text | `#3f3832` | `#aeb9c8` |
+| Border / control border | `#ddd4c4` / `#8d8272` | `#343d4a` / `#788799` |
 | Link, focus, primary surface | `#0e4f42` | `#9ee0d2` |
-| Primary text | `#fffdf8` | `#14110e` |
-| Column surface | `#efe8db` | `#211e1a` |
-| Secondary control hover | `#efe8db` | `#484139` |
-| Progress track / fill | `#efe8db` / `#0e4f42` | `#85796c` / `#b1eddf` |
+| Primary text | `#fffdf8` | `#111318` |
+| Column surface | `#efe8db` | `#171b22` |
+| Secondary control hover | `#efe8db` | `#292f3a` |
+| Progress track / fill | `#efe8db` / `#0e4f42` | `#697789` / `#b1eddf` |
 | Error text / surface | `#9f1d1d` / `#f8ece8` | `#ffb4a9` / `#3a221c` |
 | Active / success | `#0e4f42` | `#8fddc4` |
 | Completed | `#3d2a6d` | `#d4c4f5` |
@@ -41,7 +41,7 @@ Buttons, selects, text inputs, and summaries have at least 44px height. Primary 
 
 `WorkProgress` uses a labelled native progress element for Done/current-membership counts. Project summaries include all work in that project; active-sprint summaries include only currently assigned work and are independent of the board filter. Text counts and a status breakdown carry meaning alongside the bar. Empty work shows text without a ratio; phone status breakdowns omit zero-count entries. These are item counts, not effort, velocity, capacity, forecasts, or historical commitment measures.
 
-Board titles lead their cards. On a board card, the status menu keeps its full label and wraps beside Edit when the column is narrow. Type and priority share a compact top line; acceptance-criteria count remains separate and never contributes to completion. In Progress uses the existing accent, Done uses the existing success role, and every status/priority keeps its text label. Empty desktop columns use a dashed boundary. The shell uses a warm paper canvas and a small board mark. The current page keeps a subtle surface plus an accent underline.
+Board titles lead their cards. On a board card, the status menu keeps its full label and wraps beside Edit when the column is narrow. Type and priority share a compact top line; acceptance-criteria count remains separate and never contributes to completion. In Progress uses the existing accent, Done uses the existing success role, and every status/priority keeps its text label. Empty desktop columns use a dashed boundary. The shell uses a warm paper canvas in light mode and a cool charcoal canvas in dark mode. Dark mode uses a recessed sprint surface, raised work cards, quieter panel borders, and stronger outlines for controls. The current page keeps a subtle surface plus an accent underline.
 
 Preserve native labelled controls, confirmation panels, save/recovery errors, and focus behavior. Read the current CSS and components before modifying them; this file is a summary of their baseline.
 

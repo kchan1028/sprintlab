@@ -18,12 +18,12 @@ const LIGHT = {
 }
 
 const DARK = {
-  text: 'rgb(243, 239, 230)',
-  canvas: 'rgb(20, 17, 14)',
-  surface: 'rgb(52, 48, 42)',
-  controlHover: 'rgb(72, 65, 57)',
+  text: 'rgb(233, 237, 244)',
+  canvas: 'rgb(17, 19, 24)',
+  surface: 'rgb(30, 35, 44)',
+  controlHover: 'rgb(41, 47, 58)',
   primary: 'rgb(158, 224, 210)',
-  primaryText: 'rgb(20, 17, 14)',
+  primaryText: 'rgb(17, 19, 24)',
   primaryHover: 'rgb(201, 243, 234)',
   danger: 'rgb(255, 180, 169)',
   dangerHover: 'rgb(255, 208, 200)',
@@ -45,7 +45,7 @@ async function openDemo(page: Page) {
   await page.getByRole('link', { name: 'SprintLab (demo)' }).click()
 }
 
-test('warm paper palette, type, and primary buttons follow light and dark', { tag: '@smoke' }, async ({ page }) => {
+test('palette, type, and primary buttons follow light and dark', { tag: '@smoke' }, async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/')
 

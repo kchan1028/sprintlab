@@ -5,9 +5,9 @@ import { devices, expect, test, type Locator, type Page } from '@playwright/test
 
 const WHITE = 'rgb(255, 255, 255)'
 const LIGHT_TEXT = 'rgb(28, 25, 21)'
-const DARK_TEXT = 'rgb(243, 239, 230)'
+const DARK_TEXT = 'rgb(233, 237, 244)'
 const LIGHT_PRIMARY_TEXT = 'rgb(255, 253, 248)'
-const DARK_PRIMARY_TEXT = 'rgb(20, 17, 14)'
+const DARK_PRIMARY_TEXT = 'rgb(17, 19, 24)'
 const LIGHT_PRIMARY = 'rgb(14, 79, 66)'
 const LIGHT_PRIMARY_HOVER = 'rgb(10, 60, 50)'
 const DARK_PRIMARY = 'rgb(158, 224, 210)'
@@ -18,18 +18,19 @@ const DARK_DANGER = 'rgb(255, 180, 169)'
 const DARK_DANGER_TEXT = 'rgb(53, 20, 17)'
 const DARK_DANGER_HOVER = 'rgb(255, 208, 200)'
 const LIGHT_SUBTLE = 'rgb(239, 232, 219)'
-const DARK_SUBTLE = 'rgb(33, 30, 26)'
+const DARK_SUBTLE = 'rgb(23, 27, 34)'
 const LIGHT_SURFACE = 'rgb(255, 253, 248)'
-const DARK_SURFACE = 'rgb(52, 48, 42)'
+const DARK_SURFACE = 'rgb(30, 35, 44)'
 const LIGHT_CANVAS = 'rgb(243, 239, 230)'
-const DARK_CANVAS = 'rgb(20, 17, 14)'
+const DARK_CANVAS = 'rgb(17, 19, 24)'
 const LIGHT_MUTED = 'rgb(63, 56, 50)'
-const DARK_MUTED = 'rgb(222, 210, 194)'
+const DARK_MUTED = 'rgb(174, 185, 200)'
 const LIGHT_BORDER = 'rgb(221, 212, 196)'
-const DARK_BORDER = 'rgb(133, 121, 108)'
+const DARK_BORDER = 'rgb(52, 61, 74)'
 const LIGHT_CONTROL_BORDER = 'rgb(141, 130, 114)'
-const DARK_CONTROL_BORDER = 'rgb(181, 166, 149)'
-const DARK_CONTROL_HOVER = 'rgb(72, 65, 57)'
+const DARK_CONTROL_BORDER = 'rgb(120, 135, 153)'
+const DARK_PROGRESS_TRACK = 'rgb(105, 119, 137)'
+const DARK_CONTROL_HOVER = 'rgb(41, 47, 58)'
 
 function channel(value: number) {
   const unit = value / 255
@@ -286,7 +287,7 @@ test('radios use the theme accent and progress uses a readable fill', async ({ p
     const accent = appearance === 'light' ? LIGHT_PRIMARY : DARK_PRIMARY
     await expect(radio).toHaveCSS('accent-color', accent)
     const fill = appearance === 'light' ? accent : 'rgb(177, 237, 223)'
-    const trackColor = appearance === 'light' ? LIGHT_SUBTLE : DARK_BORDER
+    const trackColor = appearance === 'light' ? LIGHT_SUBTLE : DARK_PROGRESS_TRACK
     await expect(progress).toHaveCSS('accent-color', fill)
     await expect(progress).toHaveCSS('background-color', trackColor)
     const ratio = await progress.evaluate((element) => {
@@ -311,7 +312,7 @@ test('radios use the theme accent and progress uses a readable fill', async ({ p
   }
 })
 
-test('secondary text and panel borders stay distinct on the dark canvas @smoke', async ({ page }) => {
+test('secondary text stays readable and panels use quiet borders @smoke', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'add a demo project' }).click()
   const tagline = page.getByText('A small project and bug tracker for a solo developer.')
@@ -330,7 +331,13 @@ test('secondary text and panel borders stay distinct on the dark canvas @smoke',
     await expect(list).toHaveCSS('background-color', surface)
     await expect(list).toHaveCSS('border-top-color', border)
     expect(contrast(muted, surface)).toBeGreaterThanOrEqual(4.5)
-    if (appearance === 'dark') expect(contrast(border, surface)).toBeGreaterThanOrEqual(3)
+    if (appearance === 'dark') {
+      const appearanceSelect = page.getByLabel('Appearance')
+      await expect(appearanceSelect).toHaveCSS('border-top-color', DARK_CONTROL_BORDER)
+      expect(contrast(DARK_CONTROL_BORDER, surface)).toBeGreaterThanOrEqual(3)
+      expect(contrast(DARK_CONTROL_BORDER, DARK_CONTROL_HOVER)).toBeGreaterThanOrEqual(3)
+      expect(contrast(border, surface)).toBeLessThan(contrast(DARK_CONTROL_BORDER, surface))
+    }
   }
 })
 
