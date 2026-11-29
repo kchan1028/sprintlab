@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createProject } from '../../domain/project'
@@ -251,8 +251,15 @@ describe('Jira CSV import', () => {
         description: 'Jira issue BIKE-53', sprintId: null,
       })],
     })
-    expect(screen.getByRole('status')).toHaveTextContent('Added 1 and updated 0.')
+    const jiraSection = within(screen.getByRole('region', { name: 'Import from Jira' }))
+    const confirmation = jiraSection.getByRole('status')
+    expect(confirmation).toBeVisible()
+    expect(confirmation).toHaveTextContent('Added 1 and updated 0.')
     await waitFor(() => expect(input).toHaveFocus())
+
+    await user.upload(input, jiraFile())
+    expect(await jiraSection.findByLabelText('Destination project')).toBeInTheDocument()
+    expect(jiraSection.queryByRole('status')).not.toBeInTheDocument()
   })
 
   it('updates the title and preserves the status of an item in a completed sprint', async () => {

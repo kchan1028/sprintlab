@@ -19,13 +19,17 @@ function currentTimestamp(): string {
   return new Date().toISOString()
 }
 
-export function JiraImportSection({ announce }: { announce: (message: string) => void }) {
+export function JiraImportSection({ announce, confirmation }: {
+  announce: (message: string | null) => void
+  confirmation: string | null
+}) {
   const { data, dispatch } = useAppData()
   const [preview, setPreview] = useState<Preview | null>(null)
   const [error, setError] = useState('')
   const [reading, setReading] = useState(false)
   const [projectId, setProjectId] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
+  const confirmationRef = useRef<HTMLParagraphElement>(null)
   const latestRead = useRef(0)
   const project = data.projects.find((candidate) => candidate.id === projectId)
 
@@ -39,6 +43,7 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
     setError('')
     setReading(false)
     if (!file) return
+    announce(null)
     if (file.size > MAX_IMPORT_BYTES) {
       setError(`Choose a Jira CSV file no larger than ${MAX_IMPORT_SIZE_LABEL}.`)
       return
@@ -86,6 +91,7 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
     setPreview(null)
     fileInput.current?.focus()
     announce(`Imported ${preview.fileName} into ${project.name}. Added ${added.length} and updated ${updated.length}.`)
+    requestAnimationFrame(() => confirmationRef.current?.scrollIntoView?.({ block: 'nearest' }))
   }
 
   return (
@@ -107,6 +113,15 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
           />
         </div>
       )}
+      <p
+        ref={confirmationRef}
+        role={confirmation ? 'status' : undefined}
+        aria-live="polite"
+        aria-atomic="true"
+        className={confirmation ? 'announcement' : 'visually-hidden'}
+      >
+        {confirmation}
+      </p>
       {reading && <p aria-live="polite">Reading Jira CSV…</p>}
       {error && <p id="jira-import-error" className="field-error" role="alert">{error}</p>}
       {preview && (
