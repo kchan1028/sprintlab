@@ -73,18 +73,19 @@ export function Board({
                   const showCurrentCompleted = current?.state === 'completed'
                   return (
                     <li key={item.id} className="card">
+                      <h4>{item.title}</h4>
                       <div className="card-topline">
                         <span className={`badge badge-${item.type}`}>{TYPE_LABELS[item.type]}</span>
                         <span className={`priority priority-${item.priority}`}>{PRIORITY_LABELS[item.priority]} priority</span>
                       </div>
-                      <h4>{item.title}</h4>
-                      <p className="item-meta">
-                        {criteriaLabel(item.acceptanceCriteria.length)}
-                      </p>
+                      {item.acceptanceCriteria.length > 0 && (
+                        <p className="item-meta">{criteriaLabel(item.acceptanceCriteria.length)}</p>
+                      )}
                       {item.assigneeId && <p className="item-meta">SprintLab assignee: {assigneeNames.get(item.assigneeId) ?? 'Unknown assignee'}</p>}
                       {item.jiraAssignee !== undefined && <p className="item-meta">Jira assignee: {item.jiraAssignee ?? 'Unassigned'}</p>}
+                      <p className="card-sprint">{current ? `Sprint: ${current.name}` : 'No sprint assigned'}</p>
                       <div className="card-actions">
-                        <label className="card-control-label" htmlFor={selectId}>Status{' '}<span className="visually-hidden">of {item.title}</span></label>
+                        <label className="visually-hidden" htmlFor={selectId}>Status of {item.title}</label>
                         <select
                           id={selectId}
                           value={item.status}
@@ -113,7 +114,6 @@ export function Board({
                           </button>
                         )}
                       </div>
-                      <p className="card-sprint">{current ? `Sprint: ${current.name}` : 'No sprint assigned'}</p>
                       <details className="item-details">
                         <summary>Details and sprint</summary>
                         <div className="card-assignment">

@@ -41,7 +41,7 @@ function plural(n: number, one: string, many: string) {
 
 export function SprintsSection({ project, children }: { project: Project; children?: ReactNode }) {
   const { data, dispatch } = useAppData()
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState<'current' | 'upcoming' | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [panel, setPanel] = useState<Panel>(null)
   const [startError, setStartError] = useState<{ sprintId: string; reason: string } | null>(null)
@@ -51,7 +51,7 @@ export function SprintsSection({ project, children }: { project: Project; childr
 
   function closeCreate() {
     returnTo('new')
-    setCreating(false)
+    setCreating(null)
   }
 
   function closePanel() {
@@ -150,7 +150,6 @@ export function SprintsSection({ project, children }: { project: Project; childr
               {sprint.state === 'active' && (
                 <button
                   type="button"
-                  className="button-primary"
                   ref={focusTarget(`complete-${sprint.id}`)}
                   aria-label={`Complete ${sprint.name}`}
                   onClick={() => {
@@ -234,25 +233,37 @@ export function SprintsSection({ project, children }: { project: Project; childr
   const active = sprints.filter((sprint) => sprint.state === 'active')
   const planned = sprints.filter((sprint) => sprint.state === 'planned')
   const completed = sprints.filter((sprint) => sprint.state === 'completed')
+  const newSprintButton = !creating && (
+    <button type="button" ref={focusTarget('new')} onClick={() => setCreating(active.length > 0 ? 'upcoming' : 'current')}>
+      New sprint
+    </button>
+  )
+  const createSprintForm = creating && (
+    <SprintForm initial={defaultInput(sprints)} onSubmit={handleCreate} onCancel={closeCreate} />
+  )
 
   return (
     <>
       <section aria-label="Sprints" className="sprints current-sprint">
-        <div className="section-header">
+        <div className={active.length > 0 ? 'visually-hidden' : 'section-header'}>
           <h2 id="sprints-heading">Current sprint</h2>
-          {!creating && <button type="button" ref={focusTarget('new')} onClick={() => setCreating(true)}>New sprint</button>}
+          {active.length === 0 && newSprintButton}
         </div>
         {announcement && <p ref={announcementRef} tabIndex={-1} role="status" className="announcement">{announcement}</p>}
-        {creating && <SprintForm initial={defaultInput(sprints)} onSubmit={handleCreate} onCancel={closeCreate} />}
+        {creating === 'current' && createSprintForm}
         {active.length > 0 ? <ul className="sprint-list">{active.map(renderSprint)}</ul> : (
           <p className="empty-state">{sprints.length === 0 ? 'No sprints yet. Create one to plan a week of work.' : 'No active sprint. Start an upcoming sprint below, or create one.'}</p>
         )}
       </section>
       {children}
-      {planned.length > 0 && (
+      {(active.length > 0 || planned.length > 0 || creating === 'upcoming') && (
         <section aria-labelledby="upcoming-heading" className="sprints sprint-planning">
-          <h2 id="upcoming-heading">Upcoming sprints</h2>
-          <ul className="sprint-list">{planned.map(renderSprint)}</ul>
+          <div className="section-header">
+            <h2 id="upcoming-heading">Upcoming sprints</h2>
+            {active.length > 0 && newSprintButton}
+          </div>
+          {creating === 'upcoming' && createSprintForm}
+          {planned.length > 0 && <ul className="sprint-list">{planned.map(renderSprint)}</ul>}
         </section>
       )}
       {completed.length > 0 && (

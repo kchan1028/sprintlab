@@ -13,12 +13,14 @@ Semantic custom properties use CSS `light-dark()` with `color-scheme`. Explicit 
 | Role | Light | Dark |
 |---|---|---|
 | Canvas | `#f3efe6` | `#14110e` |
-| Text / surface | `#1c1915` / `#fffdf8` | `#f3efe6` / `#1e1a16` |
-| Muted text | `#3f3832` | `#cbbfaf` |
-| Border / control border | `#ddd4c4` / `#8d8272` | `#7a6e62` / `#8d8272` |
+| Text / surface | `#1c1915` / `#fffdf8` | `#f3efe6` / `#34302a` |
+| Muted text | `#3f3832` | `#ded2c2` |
+| Border / control border | `#ddd4c4` / `#8d8272` | `#85796c` / `#b5a695` |
 | Link, focus, primary surface | `#0e4f42` | `#9ee0d2` |
 | Primary text | `#fffdf8` | `#14110e` |
-| Column surface | `#efe8db` | `#2a241f` |
+| Column surface | `#efe8db` | `#211e1a` |
+| Secondary control hover | `#efe8db` | `#484139` |
+| Progress track / fill | `#efe8db` / `#0e4f42` | `#85796c` / `#b1eddf` |
 | Error text / surface | `#9f1d1d` / `#f8ece8` | `#ffb4a9` / `#3a221c` |
 | Active / success | `#0e4f42` | `#8fddc4` |
 | Completed | `#3d2a6d` | `#d4c4f5` |
@@ -31,15 +33,15 @@ State badges keep textual meaning. Destructive buttons use white on `#9f1d1d` in
 
 ## Layout and components
 
-The `.app` shell has an 80rem maximum width, with 2rem/1.5rem vertical/horizontal padding and 1rem phone padding. Semantic spacing tokens use quarter-rem increments. Lists use separators. Project-list, current-sprint, and board-column surfaces use 12px corners; work cards use 8px; buttons and selects use 8px corners; existing forms and confirmation panels retain 6px corners. Native fields use 4px corners and thin borders. The import file control uses that border and the same button treatment as other fields.
+The `.app` shell has an 80rem maximum width, with 2rem/1.5rem vertical/horizontal padding and 1rem phone padding. Semantic spacing tokens use quarter-rem increments. Lists use separators. Project lists and the current sprint use 12px corners. Lane headers, work cards, buttons, and selects use 8px corners. Existing forms and confirmation panels use 6px corners. Native fields use 4px corners and thin borders. The import file control uses that border and the same button treatment as other fields.
 
-The active goal leads, then the board, upcoming sprints, completed-history disclosure, and quieter project management. The current sprint uses a bordered surface with its goal/actions on the left and a compact work-progress summary on the right; it stacks at phone width. Project rows keep their own completion summary inside the existing content region. Board columns change from five to two at 1200px and one at 700px. At phone widths, empty columns are omitted when work exists; populated-column jump links aid navigation. Empty boards retain the Backlog prompt. All statuses remain available through native item controls.
+The project workspace puts the compact sprint summary directly above the board. The goal and actions sit beside progress on wide screens and stack on phones. During an active sprint, New sprint lives in Upcoming sprints below the board. Without an active sprint, the action appears under Current sprint. Board columns change from five to two at 1200px and one at 700px. At 1200px and below, jump links lead to populated columns and empty lanes are omitted. An empty board keeps the Backlog prompt. All statuses remain available through native item controls.
 
 Buttons, selects, text inputs, and summaries have at least 44px height. Primary actions use the accent fill, secondary controls use bordered surfaces, and destructive confirmation stays explicit. Status is always visible; assignment, description, and criteria use a native details disclosure. Keyboard focus uses a 2px outline with 2px offset. Do not visually reorder DOM controls or hide the focus-return target.
 
 `WorkProgress` uses a labelled native progress element for Done/current-membership counts. Project summaries include all work in that project; active-sprint summaries include only currently assigned work and are independent of the board filter. Text counts and a status breakdown carry meaning alongside the bar. Empty work shows text without a ratio; phone status breakdowns omit zero-count entries. These are item counts, not effort, velocity, capacity, forecasts, or historical commitment measures.
 
-Board titles lead their cards. On a board card, the status menu keeps its full label and wraps beside Edit when the column is narrow. Type and priority share a compact top line; acceptance-criteria count remains separate and never contributes to completion. In Progress uses the existing accent, Done uses the existing success role, and every status/priority keeps its text label. Empty desktop columns use a dashed boundary. The shell uses a warm paper canvas and a small board mark. The current page keeps a subtle surface plus an accent underline.
+Board titles lead their cards. On a board card, the status menu keeps its full label and wraps beside Edit when the column is narrow. Type and priority share a metadata row below the title. The acceptance-criteria count appears when the item has criteria. In Progress uses the existing accent, Done uses the existing success role, and every status/priority keeps its text label. Empty desktop columns use a dashed boundary. The shell uses a warm paper canvas and a small board mark. The current page keeps a subtle surface plus an accent underline.
 
 Preserve native labelled controls, confirmation panels, save/recovery errors, and focus behavior. Read the current CSS and components before modifying them; this file is a summary of their baseline.
 

@@ -1,5 +1,6 @@
 // Source areas this spec covers, read by the agent-pipeline test map:
 // @covers src/index.css
+import { inflateSync } from 'node:zlib'
 import { devices, expect, test, type Locator, type Page } from '@playwright/test'
 
 const WHITE = 'rgb(255, 255, 255)'
@@ -13,13 +14,22 @@ const DARK_PRIMARY = 'rgb(158, 224, 210)'
 const DARK_PRIMARY_HOVER = 'rgb(201, 243, 234)'
 const LIGHT_DANGER = 'rgb(159, 29, 29)'
 const LIGHT_DANGER_HOVER = 'rgb(122, 21, 21)'
-const DARK_DANGER = 'rgb(210, 59, 50)'
-const DARK_DANGER_HOVER = 'rgb(204, 62, 52)'
+const DARK_DANGER = 'rgb(255, 180, 169)'
+const DARK_DANGER_TEXT = 'rgb(53, 20, 17)'
+const DARK_DANGER_HOVER = 'rgb(255, 208, 200)'
 const LIGHT_SUBTLE = 'rgb(239, 232, 219)'
-const DARK_SUBTLE = 'rgb(42, 36, 31)'
+const DARK_SUBTLE = 'rgb(33, 30, 26)'
 const LIGHT_SURFACE = 'rgb(255, 253, 248)'
-const DARK_SURFACE = 'rgb(30, 26, 22)'
-const CONTROL_BORDER = 'rgb(141, 130, 114)'
+const DARK_SURFACE = 'rgb(52, 48, 42)'
+const LIGHT_CANVAS = 'rgb(243, 239, 230)'
+const DARK_CANVAS = 'rgb(20, 17, 14)'
+const LIGHT_MUTED = 'rgb(63, 56, 50)'
+const DARK_MUTED = 'rgb(222, 210, 194)'
+const LIGHT_BORDER = 'rgb(221, 212, 196)'
+const DARK_BORDER = 'rgb(133, 121, 108)'
+const LIGHT_CONTROL_BORDER = 'rgb(141, 130, 114)'
+const DARK_CONTROL_BORDER = 'rgb(181, 166, 149)'
+const DARK_CONTROL_HOVER = 'rgb(72, 65, 57)'
 
 function channel(value: number) {
   const unit = value / 255
@@ -70,6 +80,59 @@ async function selectedLabelFits(select: Locator) {
   expect(room.spare).toBeGreaterThanOrEqual(16)
 }
 
+// Chromium paints the bar on ::-webkit-progress-* and leaves those pseudos' computed styles empty.
+function progressColor(png: Buffer, fractionX: number) {
+  let offset = 8
+  let width = 0
+  let height = 0
+  let channels = 0
+  const chunks: Buffer[] = []
+  while (offset < png.length) {
+    const length = png.readUInt32BE(offset)
+    const type = png.subarray(offset + 4, offset + 8).toString('ascii')
+    const data = png.subarray(offset + 8, offset + 8 + length)
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0)
+      height = data.readUInt32BE(4)
+      channels = data[9] === 6 ? 4 : 3
+    } else if (type === 'IDAT') chunks.push(data)
+    else if (type === 'IEND') break
+    offset += 12 + length
+  }
+  const raw = inflateSync(Buffer.concat(chunks))
+  const stride = width * channels
+  let previous = Buffer.alloc(stride)
+  const y = Math.floor(height / 2)
+  let row = previous
+  for (let line = 0; line <= y; line++) {
+    const start = line * (stride + 1)
+    const filter = raw[start]
+    const scan = raw.subarray(start + 1, start + 1 + stride)
+    row = Buffer.alloc(stride)
+    for (let index = 0; index < stride; index++) {
+      const left = index >= channels ? row[index - channels] : 0
+      const up = previous[index]
+      const upLeft = index >= channels ? previous[index - channels] : 0
+      const sample = scan[index]
+      if (filter === 0) row[index] = sample
+      else if (filter === 1) row[index] = (sample + left) & 255
+      else if (filter === 2) row[index] = (sample + up) & 255
+      else if (filter === 3) row[index] = (sample + Math.floor((left + up) / 2)) & 255
+      else if (filter === 4) {
+        const paeth = left + up - upLeft
+        let predictor = left
+        if (Math.abs(paeth - up) < Math.abs(paeth - predictor)) predictor = up
+        if (Math.abs(paeth - upLeft) < Math.abs(paeth - predictor)) predictor = upLeft
+        row[index] = (sample + predictor) & 255
+      } else throw new Error(`png filter ${filter}`)
+    }
+    previous = row
+  }
+  const x = Math.min(width - 1, Math.max(0, Math.round((width - 1) * fractionX)))
+  const index = x * channels
+  return `rgb(${row[index]}, ${row[index + 1]}, ${row[index + 2]})`
+}
+
 test('primary and danger labels stay readable on hover @smoke', async ({ page }) => {
   await page.goto('/')
   const primary = page.getByRole('button', { name: 'New project' })
@@ -89,7 +152,7 @@ test('primary and danger labels stay readable on hover @smoke', async ({ page })
   await expectReadable(danger, WHITE, LIGHT_DANGER_HOVER)
   await page.getByLabel('Appearance').selectOption('dark')
   await danger.hover()
-  await expectReadable(danger, WHITE, DARK_DANGER_HOVER)
+  await expectReadable(danger, DARK_DANGER_TEXT, DARK_DANGER_HOVER)
 })
 
 test('hover colors stay off when the pointer cannot hover', async ({ browser, baseURL }) => {
@@ -171,7 +234,7 @@ test('the import file control uses the field border and button treatment', async
   const file = page.getByLabel('Backup file (.json)')
   for (const appearance of ['light', 'dark'] as const) {
     await page.getByLabel('Appearance').selectOption(appearance)
-    const border = CONTROL_BORDER
+    const border = appearance === 'light' ? LIGHT_CONTROL_BORDER : DARK_CONTROL_BORDER
     const surface = appearance === 'light' ? LIGHT_SURFACE : DARK_SURFACE
     const text = appearance === 'light' ? LIGHT_TEXT : DARK_TEXT
     await expect(file).toHaveCSS('border-top-width', '1px')
@@ -213,7 +276,7 @@ test('the import file control uses the field border and button treatment', async
   }
 })
 
-test('radios and progress use the accent color', async ({ page }) => {
+test('radios use the theme accent and progress uses a readable fill', async ({ page }) => {
   await openDemo(page)
   const progress = page.getByRole('progressbar', { name: 'Sprint work for Sprint 3' })
   await page.getByRole('button', { name: 'New work item' }).click()
@@ -222,9 +285,74 @@ test('radios and progress use the accent color', async ({ page }) => {
     await page.getByLabel('Appearance').selectOption(appearance)
     const accent = appearance === 'light' ? LIGHT_PRIMARY : DARK_PRIMARY
     await expect(radio).toHaveCSS('accent-color', accent)
-    await expect(progress).toHaveCSS('accent-color', accent)
+    const fill = appearance === 'light' ? accent : 'rgb(177, 237, 223)'
+    const trackColor = appearance === 'light' ? LIGHT_SUBTLE : DARK_BORDER
+    await expect(progress).toHaveCSS('accent-color', fill)
+    await expect(progress).toHaveCSS('background-color', trackColor)
+    const ratio = await progress.evaluate((element) => {
+      const max = Number(element.getAttribute('max'))
+      return Number(element.getAttribute('value')) / max
+    })
+    expect(ratio).toBeGreaterThan(0.05)
+    expect(ratio).toBeLessThan(0.95)
+    const painted = await progress.screenshot()
+    expect(progressColor(painted, ratio / 2)).toBe(fill)
+    expect(progressColor(painted, (ratio + 1) / 2)).toBe(trackColor)
+    const track = await progress.evaluate((element) => {
+      const view = element.ownerDocument.defaultView
+      if (!view) throw new Error('missing window')
+      return view.getComputedStyle(element).backgroundColor
+    })
+    expect(contrast(fill, track)).toBeGreaterThanOrEqual(3)
+    if (appearance === 'dark') {
+      expect(contrast(track, DARK_SURFACE)).toBeGreaterThanOrEqual(3)
+    }
     await expect(page.locator('html')).toHaveCSS('accent-color', accent)
   }
+})
+
+test('secondary text and panel borders stay distinct on the dark canvas @smoke', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'add a demo project' }).click()
+  const tagline = page.getByText('A small project and bug tracker for a solo developer.')
+  const description = page.getByText('Demo data based on SprintLab')
+  const list = page.getByRole('list')
+  for (const appearance of ['light', 'dark'] as const) {
+    await page.getByLabel('Appearance').selectOption(appearance)
+    const muted = appearance === 'light' ? LIGHT_MUTED : DARK_MUTED
+    const canvas = appearance === 'light' ? LIGHT_CANVAS : DARK_CANVAS
+    const surface = appearance === 'light' ? LIGHT_SURFACE : DARK_SURFACE
+    const border = appearance === 'light' ? LIGHT_BORDER : DARK_BORDER
+    await expect(tagline).toHaveCSS('color', muted)
+    await expect(page.locator('body')).toHaveCSS('background-color', canvas)
+    expect(contrast(muted, canvas)).toBeGreaterThanOrEqual(4.5)
+    await expect(description).toHaveCSS('color', muted)
+    await expect(list).toHaveCSS('background-color', surface)
+    await expect(list).toHaveCSS('border-top-color', border)
+    expect(contrast(muted, surface)).toBeGreaterThanOrEqual(4.5)
+    if (appearance === 'dark') expect(contrast(border, surface)).toBeGreaterThanOrEqual(3)
+  }
+})
+
+test('disclosure summaries and board columns keep the dark secondary colors @smoke', async ({ page }) => {
+  await openDemo(page)
+  const summary = page.locator('summary', { hasText: 'Details and sprint' }).first()
+  const column = page.getByRole('region', { name: /^In Progress/ })
+  await summary.hover()
+  for (const appearance of ['light', 'dark'] as const) {
+    await page.getByLabel('Appearance').selectOption(appearance)
+    const hover = appearance === 'light' ? LIGHT_SUBTLE : DARK_CONTROL_HOVER
+    const accent = appearance === 'light' ? LIGHT_PRIMARY : DARK_PRIMARY
+    const subtle = appearance === 'light' ? LIGHT_SUBTLE : DARK_SUBTLE
+    const border = appearance === 'light' ? LIGHT_BORDER : DARK_BORDER
+    await expect(summary).toHaveCSS('background-color', hover)
+    await expect(summary).toHaveCSS('color', accent)
+    expect(contrast(accent, hover)).toBeGreaterThanOrEqual(4.5)
+    await expect(column).toHaveCSS('background-color', subtle)
+    await expect(column).toHaveCSS('border-top-color', border)
+  }
+  await page.mouse.move(0, 0)
+  await expect(summary).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 })
 
 test('an unhovered danger button keeps its resting fill', async ({ page }) => {
@@ -238,7 +366,6 @@ test('an unhovered danger button keeps its resting fill', async ({ page }) => {
   await expect(danger).toHaveCSS('filter', 'none')
   await page.getByLabel('Appearance').selectOption('dark')
   await page.mouse.move(0, 0)
-  await expect(danger).toHaveCSS('background-color', DARK_DANGER)
-  await expect(danger).toHaveCSS('color', WHITE)
+  await expectReadable(danger, DARK_DANGER_TEXT, DARK_DANGER)
   await expect(danger).toHaveCSS('filter', 'none')
 })

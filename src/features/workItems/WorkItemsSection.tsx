@@ -171,7 +171,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
           </p>
         )}
       </div>
-      <p id="sprint-filter-help" className="field-hint board-help">
+      <p id="sprint-filter-help" className="visually-hidden">
         Status tracks progress. Sprint groups planned work. No sprint means product backlog.
       </p>
       {assignError && (
