@@ -78,6 +78,7 @@ export function Board({
                       {item.acceptanceCriteria.length > 0 && (
                         <p className="item-meta">{criteriaLabel(item.acceptanceCriteria.length)}</p>
                       )}
+                      {item.jiraIssueKey && <p className="item-meta">Jira issue: {item.jiraIssueKey}</p>}
                       {item.assigneeId && <p className="item-meta">SprintLab assignee: {assigneeNames.get(item.assigneeId) ?? 'Unknown assignee'}</p>}
                       {item.jiraAssignee !== undefined && <p className="item-meta">Jira assignee: {item.jiraAssignee ?? 'Unassigned'}</p>}
                       <p className="card-sprint">{current ? `Sprint: ${current.name}` : 'No sprint assigned'}</p>

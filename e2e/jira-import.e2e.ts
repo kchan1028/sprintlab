@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // @covers src/features/data/**
+// @covers src/features/workItems/Board.tsx
 // @covers src/domain/jiraCsv.ts
 // @covers src/domain/jiraImportPlan.ts
 // @covers src/domain/types.ts
@@ -134,7 +135,9 @@ test('@smoke a Jira CSV import adds issues to the chosen project and keeps them 
   const brake = inProgress.getByRole('listitem').filter({ hasText: 'Fix "front", brake' })
   await expect(brake.getByText('Bug', { exact: true })).toBeVisible()
   await expect(brake.getByText('Critical priority')).toBeVisible()
+  await expect(brake.getByText('Jira issue: BIKE-1', { exact: true })).toBeVisible()
   await expect(done.getByRole('heading', { name: 'Check tires' })).toBeVisible()
+  await expect(done.getByText('Jira issue: BIKE-2', { exact: true })).toBeVisible()
   await expect(done.getByText('Low priority')).toHaveCount(0)
   await expect(done.getByText('Medium priority')).toBeVisible()
   await brake.getByText('Details and sprint').click()
@@ -143,7 +146,9 @@ test('@smoke a Jira CSV import adds issues to the chosen project and keeps them 
 
   await page.reload()
   await expect(page.getByRole('region', { name: /^In Progress/ }).getByRole('heading', { name: 'Fix "front", brake' })).toBeVisible()
+  await expect(page.getByRole('region', { name: /^In Progress/ }).getByText('Jira issue: BIKE-1', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: /^Done/ }).getByRole('heading', { name: 'Check tires' })).toBeVisible()
+  await expect(page.getByRole('region', { name: /^Done/ }).getByText('Jira issue: BIKE-2', { exact: true })).toBeVisible()
 })
 
 test('@smoke reimport updates the matching item and keeps its sprint and acceptance criteria', async ({ page }) => {
