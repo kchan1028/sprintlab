@@ -202,6 +202,7 @@ describe('Jira CSV import', () => {
     await user.selectOptions(screen.getByLabelText('SprintLab assignee'), assignee.id)
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(screen.getByText('SprintLab assignee: Jordan')).toBeInTheDocument()
+    expect(screen.getByText('Jira issue: BIKE-53')).toBeInTheDocument()
     expect(screen.getByText('Jira assignee: Avery')).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: 'Your data' }))
