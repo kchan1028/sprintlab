@@ -10,8 +10,8 @@ import { expect, test, type Page } from '@playwright/test'
 // Browser-platform behaviour that jsdom can't show: theming before scripts run,
 // the native modal <dialog>, forced colors, and the production Content-Security-Policy.
 
-const DARK_TEXT = 'rgb(243, 239, 230)'
-const DARK_CANVAS = 'rgb(20, 17, 14)'
+const DARK_TEXT = 'rgb(233, 237, 244)'
+const DARK_CANVAS = 'rgb(17, 19, 24)'
 
 function collectCspViolations(page: Page): string[] {
   const violations: string[] = []
