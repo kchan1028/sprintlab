@@ -117,6 +117,7 @@ test('sprint and work-item primary actions and destructive confirm keep their co
   await expectPrimary(page.getByRole('button', { name: 'Create sprint' }), LIGHT.primary, LIGHT.primaryText)
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
 
+  await page.getByText('Sprint actions', { exact: true }).click()
   await page.getByRole('button', { name: 'Complete Sprint 3', exact: true }).click()
   const complete = page.getByRole('button', { name: 'Complete sprint', exact: true })
   await expectPrimary(complete, LIGHT.primary, LIGHT.primaryText)

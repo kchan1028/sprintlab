@@ -51,6 +51,7 @@ describe('Completing a sprint', () => {
   it('summarises done and unfinished work before completing', async () => {
     seed(true)
     renderApp('/projects/p1')
+    await userEvent.click(screen.getByText('Sprint actions', { exact: true }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sprint 1' }))
     const panel = screen.getByRole('form', { name: 'Complete Sprint 1?' })
     expect(panel).toHaveTextContent('1 done · 2 unfinished items.')
@@ -61,6 +62,7 @@ describe('Completing a sprint', () => {
   it('returns unfinished items to the product backlog, keeping their status', async () => {
     seed(true)
     renderApp('/projects/p1')
+    await userEvent.click(screen.getByText('Sprint actions', { exact: true }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sprint 1' }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete sprint' }))
 
@@ -79,6 +81,7 @@ describe('Completing a sprint', () => {
   it('moves unfinished items to the next planned sprint when chosen', async () => {
     seed(true)
     renderApp('/projects/p1')
+    await userEvent.click(screen.getByText('Sprint actions', { exact: true }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sprint 1' }))
     await userEvent.click(screen.getByRole('radio', { name: 'Move to Sprint 2' }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete sprint' }))
@@ -89,6 +92,7 @@ describe('Completing a sprint', () => {
   it('explains how to carry work over when there is no planned sprint', async () => {
     seed(false)
     renderApp('/projects/p1')
+    await userEvent.click(screen.getByText('Sprint actions', { exact: true }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sprint 1' }))
     expect(screen.queryByRole('radio', { name: /Move to/ })).not.toBeInTheDocument()
     expect(screen.getByText('To carry work into the next sprint, create a planned sprint first.')).toBeInTheDocument()
@@ -97,6 +101,7 @@ describe('Completing a sprint', () => {
   it('changes nothing when cancelled', async () => {
     seed(true)
     renderApp('/projects/p1')
+    await userEvent.click(screen.getByText('Sprint actions', { exact: true }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sprint 1' }))
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(stored().sprints.find((s) => s.id === 's1')?.state).toBe('active')
@@ -105,6 +110,7 @@ describe('Completing a sprint', () => {
   it('makes a completed sprint read-only except review and retro', async () => {
     seed(true)
     renderApp('/projects/p1')
+    await userEvent.click(screen.getByText('Sprint actions', { exact: true }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sprint 1' }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete sprint' }))
     const completed = row('Sprint 1')
@@ -115,6 +121,7 @@ describe('Completing a sprint', () => {
   it('lets the next sprint start once the active one is completed', async () => {
     seed(true)
     renderApp('/projects/p1')
+    await userEvent.click(screen.getByText('Sprint actions', { exact: true }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sprint 1' }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete sprint' }))
     await userEvent.click(screen.getByRole('button', { name: 'Start Sprint 2' }))

@@ -813,3 +813,115 @@ dialog::backdrop {
   background-color: rgb(0 0 0 / 0.5);
 }
 dialog h1 { font-size: 1.25rem; margin-top: 0; }
+
+/* Active sprint reading and navigation. */
+.sprint-row.sprint-active {
+  column-gap: var(--space-4);
+  row-gap: var(--space-1);
+}
+
+.sprint-actions summary {
+  width: fit-content;
+  color: var(--accent);
+  font-size: 0.875rem;
+}
+
+.sprint-actions[open] {
+  padding-bottom: var(--space-2);
+}
+
+button.item-title-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.item-title-button[aria-expanded='false'] span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.item-title-button::after {
+  content: '';
+  flex: none;
+  width: 0.42rem;
+  height: 0.42rem;
+  margin-inline-end: var(--space-1);
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.item-title-button[aria-expanded='true']::after {
+  transform: rotate(225deg);
+}
+
+.card:has(.item-title-button) .card-actions {
+  margin-top: var(--space-2);
+}
+
+.item-reading {
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-3);
+  padding-top: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.item-reading h5 {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: 0.875rem;
+}
+
+.item-reading p {
+  margin: 0 0 var(--space-2);
+}
+
+.move-feedback {
+  flex-basis: 100%;
+  background: var(--success-surface);
+  color: var(--success);
+  border-radius: 6px;
+  padding: var(--space-1) var(--space-2);
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 43.75em) {
+  .current-sprint:has(.sprint-active) { padding: var(--space-3); }
+
+  .app:has(.board-jump-links[data-active-sprint='true']) .current-sprint .status-breakdown {
+    display: none;
+  }
+
+  .board-jump-links[data-active-sprint='true']:not([hidden]) {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    background: var(--canvas);
+    padding: var(--space-1);
+    margin-inline: calc(-1 * var(--space-1));
+  }
+
+  .board-jump-links[data-active-sprint='true'] a {
+    flex: none;
+  }
+
+  .board-jump-links[data-active-sprint='true'] + .board .board-column h3,
+  .board-jump-links[data-active-sprint='true'] + .board .card-actions {
+    scroll-margin-top: 4rem;
+  }
+
+}

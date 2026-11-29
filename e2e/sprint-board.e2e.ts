@@ -23,7 +23,12 @@ test('during an active sprint, New sprint sits with upcoming work below the boar
 
   await expect(page.locator('.current-sprint > .visually-hidden > #sprints-heading')).toHaveText('Current sprint')
   await expect(current.getByRole('button', { name: 'New sprint' })).toHaveCount(0)
-  await expect(current.getByRole('button', { name: 'Complete Sprint 3', exact: true })).not.toHaveClass(/button-primary/)
+  const complete = current.getByRole('button', { name: 'Complete Sprint 3', exact: true })
+  await expect(complete).toBeHidden()
+  await current.getByText('Sprint actions', { exact: true }).click()
+  await expect(complete).toBeVisible()
+  await expect(complete).not.toHaveClass(/button-primary/)
+  await current.getByText('Sprint actions', { exact: true }).click()
   await expect(page.getByRole('button', { name: 'New work item' })).toHaveClass(/button-primary/)
   await expect(upcoming.getByRole('heading', { name: 'Sprint 4 Planned' })).toBeVisible()
 
@@ -78,9 +83,9 @@ test('board cards lead with the title and count acceptance criteria only when pr
   await expect(counted.locator('h4 + .card-topline .badge')).toHaveText('Story')
   await expect(counted.locator('.card-topline .priority')).toHaveText('High priority')
   await expect(counted.locator('.card-topline + .item-meta')).toHaveText('2 acceptance criteria')
-  await expect(counted.locator('.card-sprint + .card-actions select')).toBeVisible()
-  await expect(counted.getByText('Sprint: Sprint 3')).toBeVisible()
-  await expect(counted.locator('details')).not.toHaveAttribute('open')
+  await expect(counted.locator('.card-actions select')).toBeVisible()
+  await expect(counted.getByText('Sprint: Sprint 3')).toHaveCount(0)
+  await expect(counted.getByRole('button', { name: 'Accessibility pass', exact: true })).toHaveAttribute('aria-expanded', 'false')
   await expect(counted.locator('label.visually-hidden')).toHaveText('Status of Accessibility pass')
   await expect(counted.getByLabel('Status of Accessibility pass')).toBeVisible()
 

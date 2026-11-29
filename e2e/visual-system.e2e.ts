@@ -343,7 +343,7 @@ test('secondary text stays readable and panels use quiet borders @smoke', async 
 
 test('disclosure summaries and board columns keep the dark secondary colors @smoke', async ({ page }) => {
   await openDemo(page)
-  const summary = page.locator('summary', { hasText: 'Details and sprint' }).first()
+  const summary = page.locator('.sprint-actions summary')
   const column = page.getByRole('region', { name: /^In Progress/ })
   await summary.hover()
   for (const appearance of ['light', 'dark'] as const) {

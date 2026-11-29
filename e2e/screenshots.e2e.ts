@@ -38,6 +38,7 @@ test('README screenshots', async ({ page }) => {
   await page.screenshot({ path: out('project-board-dark'), fullPage: true })
   await page.getByLabel('Appearance').selectOption('light')
 
+  await page.getByText('Sprint actions', { exact: true }).click()
   await page.getByRole('button', { name: 'Complete Sprint 3' }).click()
   await page.getByRole('form', { name: 'Complete Sprint 3?' }).screenshot({ path: out('complete-sprint') })
   await page.getByRole('button', { name: 'Cancel' }).click()
