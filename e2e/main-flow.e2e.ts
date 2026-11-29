@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test'
 
 // Smoke test of the main flow in a real browser against the production build:
 // create a project, add a work item, move it to Done, and confirm it survives a reload.
-test('create a project, add an item, move it to Done', async ({ page }) => {
+test('create a project, add an item, move it to Done', { tag: '@smoke' }, async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveTitle('Projects · SprintLab')
   await expect(page.getByText('No projects yet.')).toBeVisible()

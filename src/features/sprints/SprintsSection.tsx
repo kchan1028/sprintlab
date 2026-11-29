@@ -150,7 +150,7 @@ export function SprintsSection({ project, children }: { project: Project; childr
               {sprint.state === 'active' && (
                 <button
                   type="button"
-                  className="primary-button"
+                  className="button-primary"
                   ref={focusTarget(`complete-${sprint.id}`)}
                   aria-label={`Complete ${sprint.name}`}
                   onClick={() => {
