@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkJiraCsv } from './jiraCsv'
+import { checkJiraCsv, jiraImportDescription } from './jiraCsv'
 import { WORK_ITEM_TITLE_MAX } from './workItem'
 
 describe('Jira issue exports', () => {
@@ -55,14 +55,17 @@ describe('Jira issue exports', () => {
   })
 
   it('saves comments when the export has no Description column', () => {
+    const comments = 'Jira comments\n\n01/Jan/24 9:00 AM\nLooks good'
     const result = checkJiraCsv('Summary,Issue key,Comment\nCheck tires,BIKE-3,01/Jan/24 9:00 AM;;Looks good\n')
     expect(result).toMatchObject({
       ok: true,
-      issues: [{
-        key: 'BIKE-3',
-        input: { description: 'Jira issue BIKE-3\n\nJira comments\n\n01/Jan/24 9:00 AM\nLooks good' },
-      }],
+      issues: [{ key: 'BIKE-3', comments, input: { title: 'Check tires' } }],
     })
+    if (!result.ok) return
+    const [issue] = result.issues
+    expect(jiraImportDescription(issue)).toBe(`Jira issue BIKE-3\n\n${comments}`)
+    expect(jiraImportDescription(issue, 'Keep my notes')).toBe(`Keep my notes\n\n${comments}`)
+    expect(jiraImportDescription(issue, `Keep my notes\n\n${comments}`)).toBe(`Keep my notes\n\n${comments}`)
   })
 
   it.each([true, false])('preserves long summaries when the Description column is present: %s', (withDescription) => {

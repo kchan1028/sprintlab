@@ -5,8 +5,19 @@ export interface JiraIssue {
   key: string
   input: Pick<WorkItemInput, 'title'> & Partial<Pick<WorkItemInput, 'type' | 'description' | 'priority'>>
   fullSummary?: string
+  /** Set when the CSV has comments and no Description column, so an update can keep the existing description. */
+  comments?: string
   status?: Status
   assignee?: string | null
+}
+
+/** Description to store. A Description column replaces it. Comments alone are merged in. */
+export function jiraImportDescription(issue: JiraIssue, existing = `Jira issue ${issue.key}`): string {
+  if (issue.input.description !== undefined) return issue.input.description
+  const hasSummary = issue.fullSummary && !`\n\n${existing}\n\n`.includes(`\n\n${issue.fullSummary}\n\n`)
+  const withSummary = hasSummary ? [existing, issue.fullSummary].filter(Boolean).join('\n\n') : existing
+  if (!issue.comments || withSummary.includes(issue.comments)) return withSummary
+  return [withSummary, issue.comments].filter(Boolean).join('\n\n')
 }
 
 type JiraCheck = { ok: true; issues: JiraIssue[] } | { ok: false; message: string }
@@ -94,12 +105,13 @@ export function checkJiraCsv(text: string): JiraCheck {
     const input: JiraIssue['input'] = { title }
     if (issueType >= 0) input.type = row[issueType].trim().toLowerCase() === 'bug' ? 'bug' : 'story'
     const commentText = comments.map((column) => formatJiraComment(row[column] ?? '')).filter(Boolean)
-    if (description >= 0 || commentText.length) {
+    const commentBlock = commentText.length ? `Jira comments\n\n${commentText.join('\n\n')}` : ''
+    if (description >= 0) {
       input.description = [
         'Jira issue ' + issueKey,
         shortenTitle ? fullSummary : '',
-        description >= 0 ? row[description].trim() : '',
-        commentText.length ? `Jira comments\n\n${commentText.join('\n\n')}` : '',
+        row[description].trim(),
+        commentBlock,
       ].filter(Boolean).join('\n\n')
     }
     if (priority >= 0) input.priority = priorities.get(row[priority].trim().toLowerCase()) ?? 'medium'
@@ -107,7 +119,8 @@ export function checkJiraCsv(text: string): JiraCheck {
     if (error) return { ok: false, message: `Check the summary for ${issueKey}. ${error}` }
     issues.push({
       key: normalizedKey,
-      ...(shortenTitle && description < 0 && !commentText.length ? { fullSummary } : {}),
+      ...(shortenTitle && description < 0 ? { fullSummary } : {}),
+      ...(commentBlock && description < 0 ? { comments: commentBlock } : {}),
       ...(assignee >= 0 && { assignee: row[assignee].trim() || null }),
       input,
       status: status < 0 ? undefined : statuses.get(row[status].trim().toLowerCase()) ?? 'backlog',
