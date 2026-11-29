@@ -2,6 +2,13 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { expect, test } from '@playwright/test'
 
+// Source areas this spec covers, read by the agent-pipeline test map:
+// @covers src/features/sprints/**
+// @covers src/features/workItems/**
+// @covers src/features/*.tsx
+// @covers src/components/**
+// @covers src/index.css
+
 async function openDemo(page: import('@playwright/test').Page) {
   await page.goto('/')
   await page.getByRole('button', { name: 'add a demo project' }).click()

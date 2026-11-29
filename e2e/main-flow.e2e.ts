@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test'
 
+// Source areas this spec covers, read by the agent-pipeline test map:
+// @covers src/features/projects/**
+// @covers src/features/workItems/**
+// @covers src/domain/**
+// @covers src/repository/**
+// @covers src/state/**
+
 // Smoke test of the main flow in a real browser against the production build:
 // create a project, add a work item, move it to Done, and confirm it survives a reload.
 test('create a project, add an item, move it to Done', async ({ page }) => {
