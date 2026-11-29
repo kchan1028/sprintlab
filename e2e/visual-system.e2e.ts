@@ -112,29 +112,13 @@ test('hover colors stay off when the pointer cannot hover', async ({ browser, ba
   }
 })
 
-test('a press scales a button unless reduced motion is on', async ({ page }) => {
+test('a press keeps the button at full size', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/')
   const primary = page.getByRole('button', { name: 'New project' })
   await primary.hover()
   await page.mouse.down()
-  await expect(primary).toHaveCSS('scale', '0.97')
-  await page.mouse.move(0, 0)
-  await page.mouse.up()
   await expect(primary).toHaveCSS('scale', 'none')
-
-  const textButton = page.getByRole('button', { name: 'add a demo project' })
-  await textButton.hover()
-  await page.mouse.down()
-  await expect(textButton).toHaveCSS('scale', 'none')
-  await page.mouse.move(0, 0)
-  await page.mouse.up()
-
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await primary.hover()
-  await page.mouse.down()
-  await expect(primary).toHaveCSS('scale', 'none')
-  await page.mouse.move(0, 0)
   await page.mouse.up()
 })
 

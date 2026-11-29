@@ -23,7 +23,7 @@ Semantic custom properties use CSS `light-dark()` with `color-scheme`. Explicit 
 | Active / success | `#1a7f37` | `#8cdba1` |
 | Completed | `#6639ba` | `#c8aeff` |
 
-State badges keep textual meaning. Destructive buttons use white on `#b42330` in both appearances, and darken to `#8e1b26` on hover. Primary buttons darken to `#0550ae` in light and lighten to `#c5e4ff` in dark, so the label color stays put. Hover styles apply only for a fine pointer. A press scales the button slightly unless the user prefers reduced motion. Checkboxes, radios, and progress use `accent-color` in the same blue. Focus, selection, caret, and scrollbars use the semantic palette. This is an implementation record, not a full accessibility certification.
+State badges keep textual meaning. Destructive buttons use white on `#b42330` in both appearances, and darken to `#8e1b26` on hover. Primary buttons darken to `#0550ae` in light and lighten to `#c5e4ff` in dark, so the label color stays put. Hover styles apply only for a fine pointer. Hover colors change immediately, and a press does not scale the button, so the label contrast and the click target stay put. Checkboxes, radios, and progress use `accent-color` in the same blue. Focus, selection, caret, and scrollbars use the semantic palette. This is an implementation record, not a full accessibility certification.
 
 ## Typography
 

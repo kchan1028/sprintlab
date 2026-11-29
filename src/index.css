@@ -57,9 +57,6 @@ button, select {
   padding: var(--space-2) var(--space-3);
 }
 button { cursor: pointer; }
-button:not(.link-button) {
-  transition: background-color 150ms ease-out, border-color 150ms ease-out;
-}
 button:disabled { color: var(--muted); cursor: not-allowed; border-style: dashed; }
 button.primary-button {
   background: var(--primary);
@@ -80,12 +77,6 @@ button.primary-button {
     color: #ffffff;
   }
   .main-nav a:hover { text-decoration: underline; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  button:not(:disabled):not(.link-button) {
-    transition: background-color 150ms ease-out, border-color 150ms ease-out, scale 150ms ease-out;
-  }
-  button:not(:disabled):not(.link-button):active { scale: 0.97; }
 }
 input, textarea { color: var(--text); background: var(--surface); max-width: 100%; }
 input[type='file'] {
