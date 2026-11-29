@@ -1,20 +1,24 @@
 :root {
   color-scheme: light dark;
   --canvas: light-dark(#f3efe6, #14110e);
-  --surface: light-dark(#fffdf8, #1e1a16);
-  --subtle: light-dark(#efe8db, #2a241f);
+  --surface: light-dark(#fffdf8, #34302a);
+  --subtle: light-dark(#efe8db, #211e1a);
+  --control-hover: light-dark(var(--subtle), #484139);
+  --progress-track: light-dark(var(--subtle), var(--border));
+  --progress-fill: light-dark(var(--accent), #b1eddf);
   --text: light-dark(#1c1915, #f3efe6);
-  --muted: light-dark(#3f3832, #cbbfaf);
-  --border: light-dark(#ddd4c4, #7a6e62);
-  --control-border: #8d8272;
+  --muted: light-dark(#3f3832, #ded2c2);
+  --border: light-dark(#ddd4c4, #85796c);
+  --control-border: light-dark(#8d8272, #b5a695);
   --accent: light-dark(#0e4f42, #9ee0d2);
   --primary: light-dark(#0e4f42, #9ee0d2);
   --primary-hover: light-dark(#0a3c32, #c9f3ea);
   --primary-text: light-dark(#fffdf8, #14110e);
   --danger: light-dark(#9f1d1d, #ffb4a9);
-  --danger-hover: light-dark(#7a1515, #cc3e34);
+  --danger-hover: light-dark(#7a1515, #ffd0c8);
   --danger-surface: light-dark(#f8ece8, #3a221c);
-  --danger-button: light-dark(#9f1d1d, #d23b32);
+  --danger-button: var(--danger);
+  --danger-button-text: light-dark(#ffffff, #351411);
   --story-surface: light-dark(#dceee8, #1a3330);
   --story-text: light-dark(#0b3d34, #c9eee6);
   --bug-surface: light-dark(#f6e4dc, #3a241c);
@@ -65,7 +69,7 @@ button.button-primary {
   font-weight: 600;
 }
 @media (hover: hover) and (pointer: fine) {
-  button:hover:not(:disabled), summary:hover { background-color: var(--subtle); }
+  button:hover:not(:disabled), summary:hover { background-color: var(--control-hover); }
   button.button-primary:hover:not(:disabled) {
     background: var(--primary-hover);
     border-color: var(--primary-hover);
@@ -74,7 +78,7 @@ button.button-primary {
   button.danger-button:hover:not(:disabled) {
     background-color: var(--danger-hover);
     border-color: var(--danger-hover);
-    color: #ffffff;
+    color: var(--danger-button-text);
   }
 }
 input, textarea { color: var(--text); background: var(--surface); max-width: 100%; }
@@ -188,11 +192,11 @@ body {
 .work-progress progress {
   display: block; width: 100%; height: 8px; margin-top: var(--space-2);
   appearance: none; border: 0; border-radius: 4px; overflow: hidden;
-  color: var(--accent); background: var(--subtle); accent-color: var(--accent);
+  color: var(--progress-fill); background: var(--progress-track); accent-color: var(--progress-fill);
 }
-.work-progress progress::-webkit-progress-bar { background: var(--subtle); border-radius: 4px; }
-.work-progress progress::-webkit-progress-value { background: var(--accent); border-radius: 4px; }
-.work-progress progress::-moz-progress-bar { background: var(--accent); border-radius: 4px; }
+.work-progress progress::-webkit-progress-bar { background: var(--progress-track); border-radius: 4px; }
+.work-progress progress::-webkit-progress-value { background: var(--progress-fill); border-radius: 4px; }
+.work-progress progress::-moz-progress-bar { background: var(--progress-fill); border-radius: 4px; }
 .work-progress-compact { max-width: 36rem; margin-top: var(--space-4); }
 .work-progress-compact progress { height: 6px; }
 /* Forced colors replaces author backgrounds, which would hide the custom fill; the fill is information, so use system colors. */
@@ -679,7 +683,7 @@ fieldset.field legend {
 }
 
 button.danger-button {
-  color: #ffffff;
+  color: var(--danger-button-text);
   background-color: var(--danger-button);
   border-color: var(--danger-button);
 }

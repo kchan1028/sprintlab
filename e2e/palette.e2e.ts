@@ -20,13 +20,14 @@ const LIGHT = {
 const DARK = {
   text: 'rgb(243, 239, 230)',
   canvas: 'rgb(20, 17, 14)',
-  surface: 'rgb(30, 26, 22)',
-  subtle: 'rgb(42, 36, 31)',
+  surface: 'rgb(52, 48, 42)',
+  controlHover: 'rgb(72, 65, 57)',
   primary: 'rgb(158, 224, 210)',
   primaryText: 'rgb(20, 17, 14)',
   primaryHover: 'rgb(201, 243, 234)',
-  danger: 'rgb(210, 59, 50)',
-  dangerHover: 'rgb(204, 62, 52)',
+  danger: 'rgb(255, 180, 169)',
+  dangerHover: 'rgb(255, 208, 200)',
+  dangerText: 'rgb(53, 20, 17)',
 }
 
 async function expectPrimary(button: Locator, background: string, text: string) {
@@ -99,7 +100,7 @@ test('warm paper palette, type, and primary buttons follow light and dark', { ta
   const darkCancel = page.getByRole('button', { name: 'Cancel', exact: true })
   await expect(darkCancel).toHaveCSS('background-color', DARK.surface)
   await darkCancel.hover()
-  await expect(darkCancel).toHaveCSS('background-color', DARK.subtle)
+  await expect(darkCancel).toHaveCSS('background-color', DARK.controlHover)
 })
 
 test('sprint and work-item primary actions and destructive confirm keep their colors', async ({ page }) => {
@@ -139,8 +140,8 @@ test('sprint and work-item primary actions and destructive confirm keep their co
   await page.mouse.move(0, 0)
   await page.getByLabel('Appearance').selectOption('dark')
   await expect(destroy).toHaveCSS('background-color', DARK.danger)
-  await expect(destroy).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await expect(destroy).toHaveCSS('color', DARK.dangerText)
   await destroy.hover()
   await expect(destroy).toHaveCSS('background-color', DARK.dangerHover)
-  await expect(destroy).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await expect(destroy).toHaveCSS('color', DARK.dangerText)
 })
