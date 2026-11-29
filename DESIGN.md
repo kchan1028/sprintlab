@@ -23,7 +23,7 @@ Semantic custom properties use CSS `light-dark()` with `color-scheme`. Explicit 
 | Active / success | `#1a7f37` | `#8cdba1` |
 | Completed | `#6639ba` | `#c8aeff` |
 
-State badges keep textual meaning. Destructive buttons use white on `#b42330` in both appearances. Focus, selection, caret, and scrollbars use the semantic palette. This is an implementation record, not a full accessibility certification.
+State badges keep textual meaning. Destructive buttons use white on `#b42330` in both appearances, and darken to `#8e1b26` on hover. Primary buttons darken to `#0550ae` in light and lighten to `#c5e4ff` in dark, so the label color stays put. Hover styles apply only for a fine pointer. A press scales the button slightly unless the user prefers reduced motion. Checkboxes, radios, and progress use `accent-color` in the same blue. Focus, selection, caret, and scrollbars use the semantic palette. This is an implementation record, not a full accessibility certification.
 
 ## Typography
 
@@ -31,7 +31,7 @@ System UI stack: `system-ui`, `-apple-system`, `Segoe UI`, `Roboto`, sans-serif.
 
 ## Layout and components
 
-The `.app` shell has an 80rem maximum width, with 2rem/1.5rem vertical/horizontal padding and 1rem phone padding. Semantic spacing tokens use quarter-rem increments. Lists use separators. Project-list, current-sprint, and board-column surfaces use 12px corners; work cards use 8px; existing forms and confirmation panels retain 6px corners. Native fields use 4px/6px corners and thin borders.
+The `.app` shell has an 80rem maximum width, with 2rem/1.5rem vertical/horizontal padding and 1rem phone padding. Semantic spacing tokens use quarter-rem increments. Lists use separators. Project-list, current-sprint, and board-column surfaces use 12px corners; work cards use 8px; existing forms and confirmation panels retain 6px corners. Native fields use 4px/6px corners and thin borders. The current page in the header uses the subtle fill plus a 2px accent underline. On a board card, the status menu keeps its full label and wraps beside Edit when the column is narrow. The import file control uses the same border and button treatment as other fields.
 
 The active goal leads, then the board, upcoming sprints, completed-history disclosure, and quieter project management. The current sprint uses a bordered surface with its goal/actions on the left and a compact work-progress summary on the right; it stacks at phone width. Project rows keep their own completion summary inside the existing content region. Board columns change from five to two at 1200px and one at 700px. At phone widths, empty columns are omitted when work exists; populated-column jump links aid navigation. Empty boards retain the Backlog prompt. All statuses remain available through native item controls.
 
