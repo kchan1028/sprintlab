@@ -23,6 +23,19 @@ const statuses = new Map<string, Status>([
   ['done', 'done'], ['resolved', 'done'], ['closed', 'done'],
 ])
 
+/** Jira writes each comment as `created;author;body`. The body may contain semicolons. */
+function formatJiraComment(raw: string): string {
+  const text = raw.trim()
+  const authorAt = text.indexOf(';')
+  const bodyAt = text.indexOf(';', authorAt + 1)
+  if (authorAt <= 0 || bodyAt < 0) return text
+  const when = text.slice(0, authorAt).trim()
+  const author = text.slice(authorAt + 1, bodyAt).trim()
+  const body = text.slice(bodyAt + 1).trim()
+  if (!when || !body) return text
+  return author ? `${when} — ${author}\n${body}` : `${when}\n${body}`
+}
+
 function readCsv(text: string): string[][] | null {
   const rows: string[][] = []
   let row: string[] = []
@@ -56,6 +69,7 @@ export function checkJiraCsv(text: string): JiraCheck {
   if (!records.length) return { ok: false, message: 'The CSV contains no issues.' }
 
   const description = columns.indexOf('description')
+  const comments = columns.flatMap((name, index) => name === 'comment' ? [index] : [])
   const issueType = columns.indexOf('issue type')
   const priority = columns.indexOf('priority')
   const status = columns.indexOf('status')
@@ -79,11 +93,13 @@ export function checkJiraCsv(text: string): JiraCheck {
       : fullSummary
     const input: JiraIssue['input'] = { title }
     if (issueType >= 0) input.type = row[issueType].trim().toLowerCase() === 'bug' ? 'bug' : 'story'
-    if (description >= 0) {
+    const commentText = comments.map((column) => formatJiraComment(row[column] ?? '')).filter(Boolean)
+    if (description >= 0 || commentText.length) {
       input.description = [
         'Jira issue ' + issueKey,
         shortenTitle ? fullSummary : '',
-        row[description].trim(),
+        description >= 0 ? row[description].trim() : '',
+        commentText.length ? `Jira comments\n\n${commentText.join('\n\n')}` : '',
       ].filter(Boolean).join('\n\n')
     }
     if (priority >= 0) input.priority = priorities.get(row[priority].trim().toLowerCase()) ?? 'medium'
@@ -91,7 +107,7 @@ export function checkJiraCsv(text: string): JiraCheck {
     if (error) return { ok: false, message: `Check the summary for ${issueKey}. ${error}` }
     issues.push({
       key: normalizedKey,
-      ...(shortenTitle && description < 0 ? { fullSummary } : {}),
+      ...(shortenTitle && description < 0 && !commentText.length ? { fullSummary } : {}),
       ...(assignee >= 0 && { assignee: row[assignee].trim() || null }),
       input,
       status: status < 0 ? undefined : statuses.get(row[status].trim().toLowerCase()) ?? 'backlog',

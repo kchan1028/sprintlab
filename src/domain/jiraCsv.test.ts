@@ -32,6 +32,39 @@ describe('Jira issue exports', () => {
     })
   })
 
+  it('keeps every Jira comment, including bodies that contain semicolons', () => {
+    const result = checkJiraCsv(
+      'Summary,Issue key,Description,Comment,Comment\n' +
+      'Fix brakes,BIKE-1,Pad worn,"04/Sep/24 10:15 AM;Jane Doe;Replace the pads","05/Sep/24 9:00 AM;712020:abc;Second; still one comment"\n' +
+      'Check tires,BIKE-2,,,\n' +
+      'Note only,BIKE-3,,Just a note,\n',
+    )
+    expect(result).toMatchObject({
+      ok: true,
+      issues: [
+        {
+          key: 'BIKE-1',
+          input: {
+            description: 'Jira issue BIKE-1\n\nPad worn\n\nJira comments\n\n04/Sep/24 10:15 AM — Jane Doe\nReplace the pads\n\n05/Sep/24 9:00 AM — 712020:abc\nSecond; still one comment',
+          },
+        },
+        { key: 'BIKE-2', input: { description: 'Jira issue BIKE-2' } },
+        { key: 'BIKE-3', input: { description: 'Jira issue BIKE-3\n\nJira comments\n\nJust a note' } },
+      ],
+    })
+  })
+
+  it('saves comments when the export has no Description column', () => {
+    const result = checkJiraCsv('Summary,Issue key,Comment\nCheck tires,BIKE-3,01/Jan/24 9:00 AM;;Looks good\n')
+    expect(result).toMatchObject({
+      ok: true,
+      issues: [{
+        key: 'BIKE-3',
+        input: { description: 'Jira issue BIKE-3\n\nJira comments\n\n01/Jan/24 9:00 AM\nLooks good' },
+      }],
+    })
+  })
+
   it.each([true, false])('preserves long summaries when the Description column is present: %s', (withDescription) => {
     const prefix = 'x'.repeat(WORK_ITEM_TITLE_MAX - 2)
     const fullSummary = prefix + '🚲 details'

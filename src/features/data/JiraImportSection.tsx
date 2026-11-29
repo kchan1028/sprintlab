@@ -97,7 +97,7 @@ export function JiraImportSection({ announce, confirmation }: {
   return (
     <section className="data-section" aria-labelledby="jira-import-heading">
       <h3 id="jira-import-heading">Import from Jira</h3>
-      <p id="jira-import-help">Add or update Jira issues in a SprintLab project. In Jira, export CSV (All fields) using commas.</p>
+      <p id="jira-import-help">Add or update Jira issues in a SprintLab project. In Jira, export CSV (All fields) using commas. Comments are saved in each work item’s description.</p>
       {data.projects.length === 0 ? (
         <p><Link to="/">Create a project</Link> to import its first issues.</p>
       ) : (
