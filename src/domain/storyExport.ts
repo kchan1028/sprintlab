@@ -44,22 +44,37 @@ export function storyExportFilename(item: WorkItem, assigneeName: string): strin
   return `sprintlab-${assignee}-${ticket}-${title}.md`
 }
 
+/** One line of user text: line breaks become spaces and "<" is escaped, so it can't start HTML or a comment. */
+function inlineText(text: string): string {
+  return text.replace(/\s*\r?\n\s*/g, ' ').replaceAll('<', '&lt;')
+}
+
 /**
- * Free text as Markdown that can't swallow the sections after it: a code fence or HTML comment
- * left open (easy in pasted Jira text) is closed at the end.
+ * User text as Markdown that can't swallow the sections after it (pasted Jira text often breaks
+ * these rules). Outside code, "<" is escaped so no HTML or comment can hide later content. A code
+ * fence left open is closed, as CommonMark requires, with the same character and at least the
+ * opening length; `indent` places that closing fence inside a list item.
  */
-function containedMarkdown(text: string): string {
-  let result = text
-  const fences = result.split(/\r?\n/).filter((line) => /^ {0,3}(```|~~~)/.test(line))
-  if (fences.length % 2 === 1) result += `\n${fences[fences.length - 1].trim().slice(0, 3)}`
-  if (result.split('<!--').length > result.split('-->').length) result += ' -->'
-  return result
+function containedMarkdown(text: string, indent = ''): string {
+  let open: string | null = null
+  const lines = text.split(/\r?\n/).map((line) => {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line.slice(indent.length))?.[1]
+    if (open === null) {
+      if (marker) open = marker
+      else return line.replaceAll('<', '&lt;')
+    } else if (marker && marker[0] === open[0] && marker.length >= open.length && line.trim() === marker) {
+      open = null
+    }
+    return line
+  })
+  if (open !== null) lines.push(indent + open)
+  return lines.join('\n')
 }
 
 /** One checklist entry. Continuation lines are indented so they stay inside the item's checkbox. */
 function checklistItem(criterion: string): string {
   const [first, ...rest] = criterion.trim().split(/\r?\n/)
-  return containedMarkdown([`- [ ] ${first}`, ...rest.map((line) => (line.trim() ? `  ${line}` : ''))].join('\n'))
+  return containedMarkdown([`- [ ] ${first}`, ...rest.map((line) => (line.trim() ? `  ${line}` : ''))].join('\n'), '  ')
 }
 
 interface StoryContext {
@@ -74,15 +89,15 @@ export function storyToMarkdown(item: WorkItem, { assigneeName, projectName, spr
     ? item.acceptanceCriteria.map(checklistItem)
     : ['No acceptance criteria yet.']
   return [
-    `# ${item.title.replace(/\s*\n\s*/g, ' ')}`,
+    `# ${inlineText(item.title)}`,
     '',
-    `- Ticket: ${storyTicket(item)}`,
-    `- Project: ${projectName}`,
+    `- Ticket: ${inlineText(storyTicket(item))}`,
+    `- Project: ${inlineText(projectName)}`,
     `- Type: ${TYPE_LABELS[item.type]}`,
     `- Status: ${STATUS_LABELS[item.status]}`,
     `- Priority: ${PRIORITY_LABELS[item.priority]}`,
-    `- Assignee: ${assigneeName}`,
-    `- Sprint: ${sprintName ?? 'No sprint'}`,
+    `- Assignee: ${inlineText(assigneeName)}`,
+    `- Sprint: ${sprintName === null ? 'No sprint' : inlineText(sprintName)}`,
     '',
     '## Description',
     '',

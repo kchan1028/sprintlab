@@ -150,10 +150,34 @@ describe('storyToMarkdown', () => {
   it.each([
     ['an unclosed code fence', 'Run:\n```sh\nnpm test', 'Run:\n```sh\nnpm test\n```\n\n## Acceptance criteria'],
     ['an unclosed tilde fence', '~~~\nlog', '~~~\nlog\n~~~\n\n## Acceptance criteria'],
-    ['an unclosed HTML comment', 'Note <!-- hidden', 'Note <!-- hidden -->\n\n## Acceptance criteria'],
+    ['an unclosed four-backtick fence', '````md\n```\ninner', '````md\n```\ninner\n````\n\n## Acceptance criteria'],
+    ['an unclosed HTML comment', 'Note <!-- hidden', 'Note &lt;!-- hidden\n\n## Acceptance criteria'],
   ])('closes %s so the criteria still render', (_, description, expected) => {
     const md = storyToMarkdown(item({ description }), { assigneeName: 'Unassigned', projectName: 'P', sprintName: null })
     expect(md).toContain(expected)
+  })
+
+  it('leaves "<" inside code alone, since escaping there would show "&lt;"', () => {
+    const md = storyToMarkdown(item({ description: '```\na <b> c\n```\n<i>x</i>' }), { assigneeName: 'Unassigned', projectName: 'P', sprintName: null })
+    expect(md).toContain('```\na <b> c\n```\n&lt;i>x&lt;/i>')
+  })
+
+  it('escapes HTML in the title and names so it cannot hide the rest of the file', () => {
+    const md = storyToMarkdown(item({ title: 'Fix login <!-- follow-up' }), {
+      assigneeName: '<b>Alex',
+      projectName: 'P <!--',
+      sprintName: 'S<1>',
+    })
+    expect(md).toMatch(/^# Fix login &lt;!-- follow-up\n/)
+    expect(md).toContain('- Project: P &lt;!--')
+    expect(md).toContain('- Assignee: &lt;b>Alex')
+    expect(md).toContain('- Sprint: S&lt;1>')
+    expect(md).toContain('## Acceptance criteria')
+  })
+
+  it('closes a fence left open in a criterion inside its list item', () => {
+    const md = storyToMarkdown(item({ acceptanceCriteria: ['Runs\n```\nnpm test', 'Second'] }), { assigneeName: 'Unassigned', projectName: 'P', sprintName: null })
+    expect(md).toContain('- [ ] Runs\n  ```\n  npm test\n  ```\n- [ ] Second')
   })
 
   it('leaves a description with balanced fences unchanged', () => {
