@@ -16,6 +16,7 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
   const { data, dispatch } = useAppData()
   const [preview, setPreview] = useState<Preview | null>(null)
   const [error, setError] = useState('')
+  const [reading, setReading] = useState(false)
   const [projectId, setProjectId] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
   const latestRead = useRef(0)
@@ -29,12 +30,14 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
     event.target.value = ''
     setPreview(null)
     setError('')
+    setReading(false)
     if (!file) return
     if (file.size > MAX_IMPORT_BYTES) {
       setError('Choose a Jira CSV file no larger than 5 MB.')
       return
     }
 
+    setReading(true)
     try {
       const text = await file.text()
       if (read !== latestRead.current) return
@@ -43,6 +46,8 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
       else setError(`${file.name} couldn’t be imported. ${result.message}`)
     } catch {
       if (read === latestRead.current) setError(`${file.name} couldn’t be read.`)
+    } finally {
+      if (read === latestRead.current) setReading(false)
     }
   }
 
@@ -88,6 +93,7 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
           />
         </div>
       )}
+      {reading && <p aria-live="polite">Reading Jira CSV…</p>}
       {error && <p id="jira-import-error" className="field-error" role="alert">{error}</p>}
       {preview && (
         <section aria-labelledby="jira-preview-heading">

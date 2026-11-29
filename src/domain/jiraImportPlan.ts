@@ -1,4 +1,4 @@
-import type { WorkItem } from '../../domain/types'
+import type { WorkItem } from './types'
 import type { JiraIssue } from './jiraCsv'
 
 export function planJiraImport(issues: JiraIssue[], workItems: WorkItem[], projectId: string) {

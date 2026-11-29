@@ -32,6 +32,8 @@ describe('Jira issue exports', () => {
   })
 
   it.each([
+    ['', /no issues/],
+    [' \r\n', /no issues/],
     ['Title,Key\nHello,ABC-1', /Summary and Issue key/],
     ['Summary,Issue key', /no issues/],
     ['Summary,Issue key\n"Unclosed,ABC-1', /quotes/],

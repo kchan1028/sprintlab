@@ -184,6 +184,21 @@ describe('Jira CSV import', () => {
     { type: 'text/csv' },
   )
 
+  it.each([
+    ['Title,Key\nFix brakes,BIKE-53', /needs Jira’s Summary and Issue key/],
+    ['', /contains no issues/],
+  ])('shows an error without opening a preview for invalid or empty CSV', async (csv, message) => {
+    const user = userEvent.setup()
+    renderApp('/data')
+    await user.upload(
+      screen.getByLabelText('Jira CSV file (.csv)'),
+      new File([csv], 'issues.csv', { type: 'text/csv' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(screen.queryByRole('button', { name: 'Import Jira issues' })).not.toBeInTheDocument()
+    expect(stored()).toEqual(current)
+  })
+
   it('previews and appends items only to the selected project after confirmation', async () => {
     const user = userEvent.setup()
     renderApp('/data')

@@ -1,5 +1,5 @@
-import type { Priority, Status } from '../../domain/types'
-import { emptyWorkItemInput, validateWorkItem, type WorkItemInput } from '../../domain/workItem'
+import type { Priority, Status } from './types'
+import { emptyWorkItemInput, validateWorkItem, type WorkItemInput } from './workItem'
 
 export interface JiraIssue {
   key: string
@@ -43,7 +43,8 @@ export function checkJiraCsv(text: string): JiraCheck {
   const rows = readCsv(text.replace(/^\uFEFF/, ''))
   if (!rows) return { ok: false, message: 'Check the CSV for unclosed quotes or extra characters after a quoted field.' }
 
-  const [header = [], ...records] = rows
+  if (!rows.length) return { ok: false, message: 'The CSV contains no issues.' }
+  const [header, ...records] = rows
   const columns = header.map((name) => name.trim().toLowerCase())
   const summary = columns.indexOf('summary')
   const key = columns.indexOf('issue key')
