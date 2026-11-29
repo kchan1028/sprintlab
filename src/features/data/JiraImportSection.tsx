@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router'
 import { createWorkItem, emptyWorkItemInput, toWorkItemInput, updateWorkItem } from '../../domain/workItem'
 import { useAppData } from '../../state/useAppData'
@@ -21,7 +21,7 @@ function currentTimestamp(): string {
 
 export function JiraImportSection({ announce, confirmation }: {
   announce: (message: string | null) => void
-  confirmation: ReactNode
+  confirmation: string | null
 }) {
   const { data, dispatch } = useAppData()
   const [preview, setPreview] = useState<Preview | null>(null)
@@ -29,6 +29,7 @@ export function JiraImportSection({ announce, confirmation }: {
   const [reading, setReading] = useState(false)
   const [projectId, setProjectId] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
+  const confirmationRef = useRef<HTMLParagraphElement>(null)
   const latestRead = useRef(0)
   const project = data.projects.find((candidate) => candidate.id === projectId)
 
@@ -90,6 +91,7 @@ export function JiraImportSection({ announce, confirmation }: {
     setPreview(null)
     fileInput.current?.focus()
     announce(`Imported ${preview.fileName} into ${project.name}. Added ${added.length} and updated ${updated.length}.`)
+    requestAnimationFrame(() => confirmationRef.current?.scrollIntoView?.({ block: 'nearest' }))
   }
 
   return (
@@ -111,7 +113,15 @@ export function JiraImportSection({ announce, confirmation }: {
           />
         </div>
       )}
-      {confirmation}
+      <p
+        ref={confirmationRef}
+        role={confirmation ? 'status' : undefined}
+        aria-live="polite"
+        aria-atomic="true"
+        className={confirmation ? 'announcement' : 'visually-hidden'}
+      >
+        {confirmation}
+      </p>
       {reading && <p aria-live="polite">Reading Jira CSV…</p>}
       {error && <p id="jira-import-error" className="field-error" role="alert">{error}</p>}
       {preview && (

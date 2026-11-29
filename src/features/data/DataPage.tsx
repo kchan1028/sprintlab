@@ -32,7 +32,6 @@ export function DataPage() {
       return
     }
     setStatus({ message, location: 'jira' })
-    requestAnimationFrame(() => statusRef.current?.scrollIntoView?.({ block: 'nearest' }))
   }
 
   function announce(message: string) {
@@ -87,11 +86,8 @@ export function DataPage() {
     announce(message)
   }
 
-  const statusMessage = (
-    <p ref={statusRef} tabIndex={-1} role="status" className={status ? 'announcement' : 'visually-hidden'}>
-      {status?.message}
-    </p>
-  )
+  const jiraStatus = status?.location === 'jira' ? status.message : null
+  const pageStatus = status?.location === 'page' ? status.message : null
 
   return (
     <section aria-labelledby="data-heading">
@@ -101,7 +97,16 @@ export function DataPage() {
         The optional story drafter sends only the request and project context you submit.
       </p>
 
-      {status?.location !== 'jira' && statusMessage}
+      <p
+        ref={statusRef}
+        tabIndex={-1}
+        role={jiraStatus ? undefined : 'status'}
+        aria-live="polite"
+        aria-atomic="true"
+        className={pageStatus ? 'announcement' : 'visually-hidden'}
+      >
+        {pageStatus}
+      </p>
 
       <section aria-labelledby="export-heading" className="data-section">
         <h3 id="export-heading">Export</h3>
@@ -171,7 +176,7 @@ export function DataPage() {
       </section>
 
       <AssigneesSection announce={setPageStatus} />
-      <JiraImportSection announce={announceJira} confirmation={status?.location === 'jira' ? statusMessage : null} />
+      <JiraImportSection announce={announceJira} confirmation={jiraStatus} />
     </section>
   )
 }
