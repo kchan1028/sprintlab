@@ -24,6 +24,8 @@ export function isWorkItem(v: unknown): v is WorkItem {
     oneOf(v.type, ['story', 'bug']) &&
     isStr(v.title) &&
     (v.jiraIssueKey === undefined || (isStr(v.jiraIssueKey) && v.jiraIssueKey.trim().length > 0)) &&
+    (v.jiraAssignee == null || isStr(v.jiraAssignee)) &&
+    (v.assigneeId == null || isStr(v.assigneeId)) &&
     isStr(v.description) &&
     oneOf(v.priority, ['low', 'medium', 'high', 'critical']) &&
     Array.isArray(v.acceptanceCriteria) &&
@@ -55,7 +57,12 @@ export function isSprint(v: unknown): v is Sprint {
 
 /** True when every record has the expected fields and types. */
 export function hasValidRecords(data: AppData): boolean {
-  return data.projects.every(isProject) && data.workItems.every(isWorkItem) && data.sprints.every(isSprint)
+  const validAssignees = data.assignees === undefined || (
+    Array.isArray(data.assignees) && data.assignees.every((entry: unknown) =>
+      isObj(entry) && isStr(entry.id) && entry.id.trim() && isStr(entry.name) && entry.name.trim(),
+    )
+  )
+  return validAssignees && data.projects.every(isProject) && data.workItems.every(isWorkItem) && data.sprints.every(isSprint)
 }
 
 /**
@@ -66,6 +73,7 @@ export function hasValidRecords(data: AppData): boolean {
 export function integrityProblem(data: AppData): string | null {
   for (const [label, list] of [
     ['project', data.projects],
+    ['assignee', data.assignees ?? []],
     ['work item', data.workItems],
     ['sprint', data.sprints],
   ] as const) {
@@ -76,6 +84,7 @@ export function integrityProblem(data: AppData): string | null {
     }
   }
 
+  const assigneeIds = new Set(data.assignees?.map((person) => person.id))
   const projectIds = new Set(data.projects.map((p) => p.id))
   const sprintProject = new Map(data.sprints.map((s) => [s.id, s.projectId]))
 
@@ -83,6 +92,9 @@ export function integrityProblem(data: AppData): string | null {
     if (!projectIds.has(s.projectId)) return `Sprint “${s.name}” belongs to a project that isn't in the file.`
   }
   for (const w of data.workItems) {
+    if (w.assigneeId != null && !assigneeIds.has(w.assigneeId)) {
+      return `Work item “${w.title}” points to an assignee that isn’t in the file.`
+    }
     if (!projectIds.has(w.projectId)) return `Work item “${w.title}” belongs to a project that isn't in the file.`
     if (w.sprintId !== null && sprintProject.get(w.sprintId) !== w.projectId) {
       return `Work item “${w.title}” points to a sprint that isn't in its project.`
