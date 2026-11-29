@@ -11,8 +11,10 @@ const LIGHT_PRIMARY = 'rgb(14, 79, 66)'
 const LIGHT_PRIMARY_HOVER = 'rgb(10, 60, 50)'
 const DARK_PRIMARY = 'rgb(158, 224, 210)'
 const DARK_PRIMARY_HOVER = 'rgb(201, 243, 234)'
-const DANGER = 'rgb(159, 29, 29)'
-const DANGER_HOVER = 'rgb(122, 21, 21)'
+const LIGHT_DANGER = 'rgb(159, 29, 29)'
+const LIGHT_DANGER_HOVER = 'rgb(122, 21, 21)'
+const DARK_DANGER = 'rgb(210, 59, 50)'
+const DARK_DANGER_HOVER = 'rgb(204, 62, 52)'
 const LIGHT_SUBTLE = 'rgb(239, 232, 219)'
 const DARK_SUBTLE = 'rgb(42, 36, 31)'
 const LIGHT_SURFACE = 'rgb(255, 253, 248)'
@@ -84,10 +86,10 @@ test('primary and danger labels stay readable on hover @smoke', async ({ page })
   const danger = page.getByRole('button', { name: 'Delete project', exact: true })
   await page.getByLabel('Appearance').selectOption('light')
   await danger.hover()
-  await expectReadable(danger, WHITE, DANGER_HOVER)
+  await expectReadable(danger, WHITE, LIGHT_DANGER_HOVER)
   await page.getByLabel('Appearance').selectOption('dark')
   await danger.hover()
-  await expectReadable(danger, WHITE, DANGER_HOVER)
+  await expectReadable(danger, WHITE, DARK_DANGER_HOVER)
 })
 
 test('hover colors stay off when the pointer cannot hover', async ({ browser, baseURL }) => {
@@ -231,7 +233,12 @@ test('an unhovered danger button keeps its resting fill', async ({ page }) => {
   const danger = page.getByRole('button', { name: 'Delete project', exact: true })
   await page.getByLabel('Appearance').selectOption('light')
   await page.mouse.move(0, 0)
-  await expect(danger).toHaveCSS('background-color', DANGER)
+  await expect(danger).toHaveCSS('background-color', LIGHT_DANGER)
+  await expect(danger).toHaveCSS('color', WHITE)
+  await expect(danger).toHaveCSS('filter', 'none')
+  await page.getByLabel('Appearance').selectOption('dark')
+  await page.mouse.move(0, 0)
+  await expect(danger).toHaveCSS('background-color', DARK_DANGER)
   await expect(danger).toHaveCSS('color', WHITE)
   await expect(danger).toHaveCSS('filter', 'none')
 })
