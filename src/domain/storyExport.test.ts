@@ -24,6 +24,9 @@ describe('slugify', () => {
     ['PROJ-12', 'proj-12'],
     ['a---b___c', 'a-b-c'],
     ['🚀', ''],
+    ['李雷', '李雷'],
+    ['Ångström Øre', 'angstrom-øre'],
+    ['Иван Петров', 'иван-петров'],
   ])('%j becomes %j', (text, slug) => {
     expect(slugify(text)).toBe(slug)
   })
@@ -72,6 +75,10 @@ describe('storyExportFilename', () => {
       'sprintlab-alex-kim-proj-12-fix-login.md',
     )
     expect(storyExportFilename(item(), 'Unassigned')).toBe('sprintlab-unassigned-3f9a2c1b-add-dark-mode.md')
+  })
+
+  it('keeps a non-Latin assignee name instead of calling the item unassigned', () => {
+    expect(storyExportFilename(item(), '李雷')).toBe('sprintlab-李雷-3f9a2c1b-add-dark-mode.md')
   })
 
   it('keeps every part when a name or title has no letters or digits', () => {
@@ -138,6 +145,21 @@ describe('storyToMarkdown', () => {
       sprintName: null,
     })
     expect(md).toContain('- [ ] Shows an error\n\n  With a retry\n  - not a new item\n- [ ] Second\n')
+  })
+
+  it.each([
+    ['an unclosed code fence', 'Run:\n```sh\nnpm test', 'Run:\n```sh\nnpm test\n```\n\n## Acceptance criteria'],
+    ['an unclosed tilde fence', '~~~\nlog', '~~~\nlog\n~~~\n\n## Acceptance criteria'],
+    ['an unclosed HTML comment', 'Note <!-- hidden', 'Note <!-- hidden -->\n\n## Acceptance criteria'],
+  ])('closes %s so the criteria still render', (_, description, expected) => {
+    const md = storyToMarkdown(item({ description }), { assigneeName: 'Unassigned', projectName: 'P', sprintName: null })
+    expect(md).toContain(expected)
+  })
+
+  it('leaves a description with balanced fences unchanged', () => {
+    const description = '```\ncode\n```\nAfter'
+    const md = storyToMarkdown(item({ description }), { assigneeName: 'Unassigned', projectName: 'P', sprintName: null })
+    expect(md).toContain(`## Description\n\n${description}\n\n## Acceptance criteria`)
   })
 
   it('keeps a one-line title even if it contains line breaks', () => {

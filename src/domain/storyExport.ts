@@ -7,15 +7,17 @@ const MAX_TICKET = 20
 const MAX_TITLE = 50
 
 /**
- * Lowercase ASCII letters, digits and single dashes, e.g. "Café: Fix login!" -> "cafe-fix-login".
+ * Lowercase letters (any script, accents removed), digits and single dashes,
+ * e.g. "Café: Fix login!" -> "cafe-fix-login", "李雷" -> "李雷".
  * Text longer than `max` is cut at the last word boundary that fits.
  */
 export function slugify(text: string, max = Infinity): string {
   const slug = text
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/\p{M}/gu, '')
+    .normalize('NFC')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '')
   if (slug.length <= max) return slug
   const cut = slug.slice(0, max + 1)
@@ -42,10 +44,22 @@ export function storyExportFilename(item: WorkItem, assigneeName: string): strin
   return `sprintlab-${assignee}-${ticket}-${title}.md`
 }
 
+/**
+ * Free text as Markdown that can't swallow the sections after it: a code fence or HTML comment
+ * left open (easy in pasted Jira text) is closed at the end.
+ */
+function containedMarkdown(text: string): string {
+  let result = text
+  const fences = result.split(/\r?\n/).filter((line) => /^ {0,3}(```|~~~)/.test(line))
+  if (fences.length % 2 === 1) result += `\n${fences[fences.length - 1].trim().slice(0, 3)}`
+  if (result.split('<!--').length > result.split('-->').length) result += ' -->'
+  return result
+}
+
 /** One checklist entry. Continuation lines are indented so they stay inside the item's checkbox. */
 function checklistItem(criterion: string): string {
   const [first, ...rest] = criterion.trim().split(/\r?\n/)
-  return [`- [ ] ${first}`, ...rest.map((line) => (line.trim() ? `  ${line}` : ''))].join('\n')
+  return containedMarkdown([`- [ ] ${first}`, ...rest.map((line) => (line.trim() ? `  ${line}` : ''))].join('\n'))
 }
 
 interface StoryContext {
@@ -72,7 +86,7 @@ export function storyToMarkdown(item: WorkItem, { assigneeName, projectName, spr
     '',
     '## Description',
     '',
-    item.description.trim() || 'No description.',
+    containedMarkdown(item.description.trim()) || 'No description.',
     '',
     '## Acceptance criteria',
     '',
