@@ -113,7 +113,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
       <div className="section-header">
         <h2 id="board-heading">Board</h2>
         {editing.mode === 'none' && (
-          <button type="button" className="primary-button" ref={focusTarget('new')} onClick={() => setEditing({ mode: 'create' })}>
+          <button type="button" className="button-primary" ref={focusTarget('new')} onClick={() => setEditing({ mode: 'create' })}>
             New work item
           </button>
         )}
