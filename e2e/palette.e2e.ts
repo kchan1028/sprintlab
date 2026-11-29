@@ -25,6 +25,8 @@ const DARK = {
   primary: 'rgb(158, 224, 210)',
   primaryText: 'rgb(20, 17, 14)',
   primaryHover: 'rgb(201, 243, 234)',
+  danger: 'rgb(210, 59, 50)',
+  dangerHover: 'rgb(204, 62, 52)',
 }
 
 async function expectPrimary(button: Locator, background: string, text: string) {
@@ -133,5 +135,12 @@ test('sprint and work-item primary actions and destructive confirm keep their co
   await destroy.hover()
   await expect(destroy).toHaveCSS('background-color', LIGHT.dangerHover)
   await expect(destroy).toHaveCSS('border-top-color', LIGHT.dangerHover)
+  await expect(destroy).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await page.mouse.move(0, 0)
+  await page.getByLabel('Appearance').selectOption('dark')
+  await expect(destroy).toHaveCSS('background-color', DARK.danger)
+  await expect(destroy).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await destroy.hover()
+  await expect(destroy).toHaveCSS('background-color', DARK.dangerHover)
   await expect(destroy).toHaveCSS('color', 'rgb(255, 255, 255)')
 })
