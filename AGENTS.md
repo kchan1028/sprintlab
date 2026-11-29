@@ -20,7 +20,7 @@ merge_wait_hours: 72
 # Scripted checks before review (verify-done run_checks.sh names): unit typecheck lint test build, or none
 checks: typecheck,lint,unit
 # Never auto-merged; PR gets the needs-human label
-sensitive: package.json package-lock.json .nvmrc .github/** **/.env* .dev.vars* functions/** server/** config/csp.ts public/_headers
+sensitive: AGENTS.md .agent-pipeline/** package.json package-lock.json .nvmrc .github/** **/.env* .dev.vars* functions/** server/** config/csp.ts public/_headers
 # Changes only to these skip Playwright
 docs_only: *.md docs/** **/*.md
 # Hand-written pairs only: changed source glob = Playwright spec file or folder to run.
