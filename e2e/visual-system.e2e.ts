@@ -226,7 +226,11 @@ test('radios use the theme accent and progress uses a readable fill', async ({ p
     await expect(radio).toHaveCSS('accent-color', accent)
     const fill = appearance === 'light' ? accent : 'rgb(177, 237, 223)'
     await expect(progress).toHaveCSS('accent-color', fill)
-    const track = await progress.evaluate((element) => getComputedStyle(element).backgroundColor)
+    const track = await progress.evaluate((element) => {
+      const view = element.ownerDocument.defaultView
+      if (!view) throw new Error('missing window')
+      return view.getComputedStyle(element).backgroundColor
+    })
     expect(contrast(fill, track)).toBeGreaterThanOrEqual(3)
     if (appearance === 'dark') {
       expect(contrast(track, DARK_SURFACE)).toBeGreaterThanOrEqual(3)
