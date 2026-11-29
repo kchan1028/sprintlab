@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router'
 import { createWorkItem, emptyWorkItemInput, toWorkItemInput, updateWorkItem } from '../../domain/workItem'
 import { useAppData } from '../../state/useAppData'
-import { MAX_IMPORT_BYTES } from './importFile'
+import { MAX_IMPORT_BYTES, MAX_IMPORT_SIZE_LABEL } from './importFile'
 import { checkJiraCsv, type JiraIssue } from '../../domain/jiraCsv'
 import { planJiraImport } from '../../domain/jiraImportPlan'
 
@@ -22,7 +22,7 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
   const latestRead = useRef(0)
   const project = data.projects.find((candidate) => candidate.id === projectId)
 
-  const plan = preview && project ? planJiraImport(preview.issues, data.workItems, project.id) : null
+  const plan = preview && project ? planJiraImport(preview.issues, data.workItems, project.id, data.sprints) : null
 
   async function readFile(event: ChangeEvent<HTMLInputElement>) {
     const read = ++latestRead.current
@@ -33,7 +33,7 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
     setReading(false)
     if (!file) return
     if (file.size > MAX_IMPORT_BYTES) {
-      setError('Choose a Jira CSV file no larger than 5 MB.')
+      setError(`Choose a Jira CSV file no larger than ${MAX_IMPORT_SIZE_LABEL}.`)
       return
     }
 
@@ -63,14 +63,15 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
       jiraIssueKey: issue.key,
       status: issue.status ?? 'backlog',
     }))
-    const updated = plan.updated.map(({ issue, item }) => ({
+    const updated = plan.updated.map(({ issue, item, status }) => ({
       ...updateWorkItem(item, { ...toWorkItemInput(item), ...issue.input }, now),
       acceptanceCriteria: item.acceptanceCriteria,
       jiraIssueKey: issue.key,
-      status: issue.status ?? item.status,
+      status,
     }))
     dispatch({ type: 'workItems/imported', added, updated })
     setPreview(null)
+    fileInput.current?.focus()
     announce(`Imported ${preview.fileName} into ${project.name}. Added ${added.length} and updated ${updated.length}.`)
   }
 
@@ -116,7 +117,7 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
                 <p>{plan.added.length} to add and {plan.updated.length} to update.</p>
               )}
               {plan.updated.length > 0 && (
-                <p>Matching issues overwrite the fields included in the CSV. Sprint assignments and acceptance criteria are kept.</p>
+                <p>Matching issues overwrite the fields included in the CSV. Sprint assignments and acceptance criteria are kept. Items in completed sprints keep their current status.</p>
               )}
             </div>
           )}

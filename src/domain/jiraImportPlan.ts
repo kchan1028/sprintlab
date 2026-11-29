@@ -1,7 +1,10 @@
-import type { WorkItem } from './types'
+import type { Sprint, Status, WorkItem } from './types'
 import type { JiraIssue } from './jiraCsv'
 
-export function planJiraImport(issues: JiraIssue[], workItems: WorkItem[], projectId: string) {
+export function planJiraImport(issues: JiraIssue[], workItems: WorkItem[], projectId: string, sprints: Sprint[]) {
+  const completedSprintIds = new Set(
+    sprints.filter((sprint) => sprint.projectId === projectId && sprint.state === 'completed').map((sprint) => sprint.id),
+  )
   const matches = new Map<string, WorkItem[]>()
   for (const item of workItems) {
     if (item.projectId !== projectId) continue
@@ -15,13 +18,16 @@ export function planJiraImport(issues: JiraIssue[], workItems: WorkItem[], proje
   }
 
   const added: JiraIssue[] = []
-  const updated: { issue: JiraIssue; item: WorkItem }[] = []
+  const updated: { issue: JiraIssue; item: WorkItem; status: Status }[] = []
   const ambiguousKeys: string[] = []
   for (const issue of issues) {
     const existing = matches.get(issue.key)
     if (!existing) added.push(issue)
-    else if (existing.length === 1) updated.push({ issue, item: existing[0] })
-    else ambiguousKeys.push(issue.key)
+    else if (existing.length === 1) {
+      const [item] = existing
+      const completed = item.sprintId !== null && completedSprintIds.has(item.sprintId)
+      updated.push({ issue, item, status: completed ? item.status : issue.status ?? item.status })
+    } else ambiguousKeys.push(issue.key)
   }
   return { added, updated, ambiguousKeys }
 }

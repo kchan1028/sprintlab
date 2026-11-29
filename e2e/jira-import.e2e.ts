@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// @covers src/features/data/JiraImportSection.tsx
-// @covers src/features/data/DataPage.tsx
+// @covers src/features/data/**
 // @covers src/domain/jiraCsv.ts
 // @covers src/domain/jiraImportPlan.ts
 // @covers src/domain/types.ts
@@ -102,7 +101,7 @@ test('@smoke a Jira CSV import adds issues to the chosen project and keeps them 
   await confirm.click()
   const announcement = page.getByRole('status')
   await expect(announcement).toHaveText('Imported issues.csv into E2E project. Added 2 and updated 0.')
-  await expect(announcement).toBeFocused()
+  await expect(page.getByLabel('Jira CSV file (.csv)')).toBeFocused()
 
   const saved = JSON.parse((await storedRaw(page)) ?? 'null')
   expect(saved.workItems.map((item: { jiraIssueKey: string }) => item.jiraIssueKey)).toEqual(['BIKE-1', 'BIKE-2'])

@@ -202,14 +202,16 @@ describe('Jira CSV import', () => {
   it('previews and appends items only to the selected project after confirmation', async () => {
     const user = userEvent.setup()
     renderApp('/data')
-    await user.upload(screen.getByLabelText('Jira CSV file (.csv)'), jiraFile())
+    const input = screen.getByLabelText('Jira CSV file (.csv)')
+    await user.upload(input, jiraFile())
     expect(await screen.findByText('1 issue ready to import from issues.csv')).toBeInTheDocument()
     const confirm = screen.getByRole('button', { name: 'Import Jira issues' })
     expect(confirm).toBeDisabled()
     await user.selectOptions(screen.getByLabelText('Destination project'), 'p2')
     expect(stored()).toEqual(current)
     expect(await axeViolations()).toEqual([])
-    await user.click(confirm)
+    confirm.focus()
+    await user.keyboard('{Enter}')
     expect(stored()).toEqual({
       ...current,
       workItems: [...current.workItems, expect.objectContaining({
@@ -217,7 +219,29 @@ describe('Jira CSV import', () => {
         description: 'Jira issue BIKE-53', sprintId: null,
       })],
     })
-    await waitFor(() => expect(screen.getByRole('status')).toHaveFocus())
+    expect(screen.getByRole('status')).toHaveTextContent('Added 1 and updated 0.')
+    await waitFor(() => expect(input).toHaveFocus())
+  })
+
+  it('updates the title and preserves the status of an item in a completed sprint', async () => {
+    const user = userEvent.setup()
+    const completedItem = { ...current.workItems[0], sprintId: 's1', status: 'done' as const, jiraIssueKey: 'BIKE-53' }
+    saveData({
+      ...current,
+      sprints: [{ ...current.sprints[0], state: 'completed' }],
+      workItems: [completedItem, ...current.workItems.slice(1)],
+    })
+    renderApp('/data')
+    await user.upload(
+      screen.getByLabelText('Jira CSV file (.csv)'),
+      new File(['Summary,Issue key,Status\nFix brakes,BIKE-53,In Progress'], 'issues.csv', { type: 'text/csv' }),
+    )
+    await user.selectOptions(await screen.findByLabelText('Destination project'), 'p1')
+    expect(screen.getByText(/Items in completed sprints keep their current status/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Import Jira issues' }))
+    expect(stored().workItems[0]).toEqual({
+      ...completedItem, title: 'Fix brakes', updatedAt: expect.any(String),
+    })
   })
 
   it('updates legacy Jira items in place and preserves fields omitted on reimport', async () => {
