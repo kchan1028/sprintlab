@@ -1,5 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 
+// Source areas this spec covers, read by the agent-pipeline test map:
+// @covers src/features/data/**
+// @covers src/components/AppearanceSelect.tsx
+// @covers config/**
+// @covers index.html
+
 // Browser-platform behaviour that jsdom can't show: theming before scripts run,
 // the native modal <dialog>, forced colors, and the production Content-Security-Policy.
 
