@@ -33,5 +33,8 @@ export function checkImport(text: string, sizeBytes: number): ImportCheck {
 
 export function summarize(data: AppData): string {
   const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
-  return `${n(data.projects.length, 'project', 'projects')}, ${n(data.workItems.length, 'work item', 'work items')} and ${n(data.sprints.length, 'sprint', 'sprints')}`
+  const projectsAndItems = `${n(data.projects.length, 'project', 'projects')}, ${n(data.workItems.length, 'work item', 'work items')}`
+  const sprints = n(data.sprints.length, 'sprint', 'sprints')
+  if (!data.assignees?.length) return `${projectsAndItems} and ${sprints}`
+  return `${projectsAndItems}, ${sprints} and ${n(data.assignees.length, 'assignee', 'assignees')}`
 }

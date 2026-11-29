@@ -23,7 +23,7 @@ Semantic custom properties use CSS `light-dark()` with `color-scheme`. Explicit 
 | Active / success | `#0e4f42` | `#8fddc4` |
 | Completed | `#3d2a6d` | `#d4c4f5` |
 
-State badges keep textual meaning. Destructive buttons use white on `#9f1d1d` in both appearances. Focus, selection, caret, and scrollbars use the semantic palette. This is an implementation record, not a full accessibility certification.
+State badges keep textual meaning. Destructive buttons use white on `#9f1d1d` in light and `#d23b32` in dark, so the fill stays distinct from the dark surface. Focus, selection, caret, and scrollbars use the semantic palette. This is an implementation record, not a full accessibility certification.
 
 ## Typography
 

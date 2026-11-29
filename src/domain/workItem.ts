@@ -18,6 +18,7 @@ export const TYPE_LABELS: Record<WorkItemType, string> = {
 
 export interface WorkItemInput {
   type: WorkItemType
+  assigneeId?: string | null
   title: string
   description: string
   priority: Priority
@@ -56,6 +57,7 @@ export function createWorkItem(
     id,
     projectId,
     type: input.type,
+    ...(input.assigneeId !== undefined && { assigneeId: input.assigneeId }),
     title: input.title.trim(),
     description: input.description.trim(),
     priority: input.priority,
@@ -72,6 +74,7 @@ export function updateWorkItem(item: WorkItem, input: WorkItemInput, now: Timest
   return {
     ...item,
     type: input.type,
+    ...(input.assigneeId !== undefined && { assigneeId: input.assigneeId }),
     title: input.title.trim(),
     description: input.description.trim(),
     priority: input.priority,
@@ -83,6 +86,7 @@ export function updateWorkItem(item: WorkItem, input: WorkItemInput, now: Timest
 export function toWorkItemInput(item: WorkItem): WorkItemInput {
   return {
     type: item.type,
+    ...(item.assigneeId !== undefined && { assigneeId: item.assigneeId }),
     title: item.title,
     description: item.description,
     priority: item.priority,
