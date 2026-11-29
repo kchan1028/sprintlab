@@ -85,10 +85,18 @@ describe('storyExportFilename', () => {
     expect(storyExportFilename(item({ title: '🚀🚀' }), '✨')).toBe('sprintlab-unassigned-3f9a2c1b-story.md')
   })
 
+  const utf8Bytes = (text: string) => new TextEncoder().encode(text).length
+
   it('stays a safe, bounded filename for a 120-character title', () => {
     const name = storyExportFilename(item({ title: 'Long title '.repeat(11) }), 'A'.repeat(80))
     expect(name).toMatch(/^sprintlab-[a-z0-9-]+\.md$/)
-    expect(name.length).toBeLessThanOrEqual(120)
+    expect(utf8Bytes(name)).toBeLessThanOrEqual(160)
+  })
+
+  it('caps CJK names and titles by bytes, well under the 255-byte filename limit', () => {
+    const name = storyExportFilename(item({ jiraIssueKey: 'PROJ-1', title: '登'.repeat(120) }), '李'.repeat(30))
+    expect(utf8Bytes(name)).toBeLessThanOrEqual(160)
+    expect(name).toMatch(/^sprintlab-李+-proj-1-登+\.md$/u)
   })
 })
 
@@ -178,6 +186,18 @@ describe('storyToMarkdown', () => {
   it('closes a fence left open in a criterion inside its list item', () => {
     const md = storyToMarkdown(item({ acceptanceCriteria: ['Runs\n```\nnpm test', 'Second'] }), { assigneeName: 'Unassigned', projectName: 'P', sprintName: null })
     expect(md).toContain('- [ ] Runs\n  ```\n  npm test\n  ```\n- [ ] Second')
+  })
+
+  it('does not treat a backtick run followed by another backtick as a fence', () => {
+    const md = storyToMarkdown(item({ description: '``` not `a fence`\nNote <!-- hidden' }), { assigneeName: 'Unassigned', projectName: 'P', sprintName: null })
+    expect(md).toContain('``` not `a fence`\nNote &lt;!-- hidden\n\n## Acceptance criteria')
+  })
+
+  it('treats a bare carriage return as a line break', () => {
+    const md = storyToMarkdown(item({ title: 'One\rTwo', acceptanceCriteria: ['A\rB'] }), { assigneeName: 'Al\rex', projectName: 'P', sprintName: null })
+    expect(md).toMatch(/^# One Two\n/)
+    expect(md).toContain('- Assignee: Al ex')
+    expect(md).toContain('- [ ] A\n  B')
   })
 
   it('leaves a description with balanced fences unchanged', () => {
