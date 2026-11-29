@@ -9,6 +9,7 @@ import {
   type SprintFilter,
 } from '../../domain/planning'
 import { SPRINT_STATE_LABELS, sortSprints } from '../../domain/sprint'
+import { storyAssigneeName, storyExportFilename, storyToMarkdown } from '../../domain/storyExport'
 import type { Project, Status, WorkItem } from '../../domain/types'
 import {
   createWorkItem,
@@ -17,6 +18,7 @@ import {
   updateWorkItem,
   type WorkItemInput,
 } from '../../domain/workItem'
+import { downloadText } from '../../lib/download'
 import { useFocusReturn } from '../../lib/useFocusReturn'
 import { useAppData } from '../../state/useAppData'
 import { Board } from './Board'
@@ -91,6 +93,13 @@ export function WorkItemsSection({ project }: { project: Project }) {
     // The card remounts in its new column; return focus to its status control there.
     pendingFocus.current = item.id
     dispatch({ type: 'workItem/updated', workItem: moved })
+  }
+
+  function handleExport(item: WorkItem) {
+    const assigneeName = storyAssigneeName(item, assignees)
+    const sprintName = sprints.find((s) => s.id === item.sprintId)?.name ?? null
+    const markdown = storyToMarkdown(item, { assigneeName, projectName: project.name, sprintName })
+    downloadText(storyExportFilename(item, assigneeName), markdown, 'text/markdown')
   }
 
   function handleAssign(item: WorkItem, sprintId: string | null) {
@@ -180,6 +189,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
         canEdit={editing.mode === 'none'}
         onMove={handleMove}
         onAssign={handleAssign}
+        onExport={handleExport}
         editButtonRef={(id) => focusTarget(`edit-${id}`)}
         onEdit={(item) => setEditing({ mode: 'edit', itemId: item.id })}
       />
