@@ -13,13 +13,15 @@ const DARK_PRIMARY = 'rgb(158, 224, 210)'
 const DARK_PRIMARY_HOVER = 'rgb(201, 243, 234)'
 const LIGHT_DANGER = 'rgb(159, 29, 29)'
 const LIGHT_DANGER_HOVER = 'rgb(122, 21, 21)'
-const DARK_DANGER = 'rgb(210, 59, 50)'
-const DARK_DANGER_HOVER = 'rgb(204, 62, 52)'
+const DARK_DANGER = 'rgb(255, 180, 169)'
+const DARK_DANGER_TEXT = 'rgb(53, 20, 17)'
+const DARK_DANGER_HOVER = 'rgb(255, 208, 200)'
 const LIGHT_SUBTLE = 'rgb(239, 232, 219)'
-const DARK_SUBTLE = 'rgb(42, 36, 31)'
+const DARK_SUBTLE = 'rgb(33, 30, 26)'
 const LIGHT_SURFACE = 'rgb(255, 253, 248)'
-const DARK_SURFACE = 'rgb(30, 26, 22)'
-const CONTROL_BORDER = 'rgb(141, 130, 114)'
+const DARK_SURFACE = 'rgb(52, 48, 42)'
+const LIGHT_CONTROL_BORDER = 'rgb(141, 130, 114)'
+const DARK_CONTROL_BORDER = 'rgb(181, 166, 149)'
 
 function channel(value: number) {
   const unit = value / 255
@@ -89,7 +91,7 @@ test('primary and danger labels stay readable on hover @smoke', async ({ page })
   await expectReadable(danger, WHITE, LIGHT_DANGER_HOVER)
   await page.getByLabel('Appearance').selectOption('dark')
   await danger.hover()
-  await expectReadable(danger, WHITE, DARK_DANGER_HOVER)
+  await expectReadable(danger, DARK_DANGER_TEXT, DARK_DANGER_HOVER)
 })
 
 test('hover colors stay off when the pointer cannot hover', async ({ browser, baseURL }) => {
@@ -171,7 +173,7 @@ test('the import file control uses the field border and button treatment', async
   const file = page.getByLabel('Backup file (.json)')
   for (const appearance of ['light', 'dark'] as const) {
     await page.getByLabel('Appearance').selectOption(appearance)
-    const border = CONTROL_BORDER
+    const border = appearance === 'light' ? LIGHT_CONTROL_BORDER : DARK_CONTROL_BORDER
     const surface = appearance === 'light' ? LIGHT_SURFACE : DARK_SURFACE
     const text = appearance === 'light' ? LIGHT_TEXT : DARK_TEXT
     await expect(file).toHaveCSS('border-top-width', '1px')
@@ -213,7 +215,7 @@ test('the import file control uses the field border and button treatment', async
   }
 })
 
-test('radios and progress use the accent color', async ({ page }) => {
+test('radios use the theme accent and progress uses a readable fill', async ({ page }) => {
   await openDemo(page)
   const progress = page.getByRole('progressbar', { name: 'Sprint work for Sprint 3' })
   await page.getByRole('button', { name: 'New work item' }).click()
@@ -222,7 +224,13 @@ test('radios and progress use the accent color', async ({ page }) => {
     await page.getByLabel('Appearance').selectOption(appearance)
     const accent = appearance === 'light' ? LIGHT_PRIMARY : DARK_PRIMARY
     await expect(radio).toHaveCSS('accent-color', accent)
-    await expect(progress).toHaveCSS('accent-color', accent)
+    const fill = appearance === 'light' ? accent : 'rgb(177, 237, 223)'
+    await expect(progress).toHaveCSS('accent-color', fill)
+    const track = await progress.evaluate((element) => getComputedStyle(element).backgroundColor)
+    expect(contrast(fill, track)).toBeGreaterThanOrEqual(3)
+    if (appearance === 'dark') {
+      expect(contrast(track, DARK_SURFACE)).toBeGreaterThanOrEqual(3)
+    }
     await expect(page.locator('html')).toHaveCSS('accent-color', accent)
   }
 })
@@ -238,7 +246,6 @@ test('an unhovered danger button keeps its resting fill', async ({ page }) => {
   await expect(danger).toHaveCSS('filter', 'none')
   await page.getByLabel('Appearance').selectOption('dark')
   await page.mouse.move(0, 0)
-  await expect(danger).toHaveCSS('background-color', DARK_DANGER)
-  await expect(danger).toHaveCSS('color', WHITE)
+  await expectReadable(danger, DARK_DANGER_TEXT, DARK_DANGER)
   await expect(danger).toHaveCSS('filter', 'none')
 })
