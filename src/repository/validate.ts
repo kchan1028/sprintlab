@@ -23,6 +23,7 @@ export function isWorkItem(v: unknown): v is WorkItem {
     isStr(v.projectId) &&
     oneOf(v.type, ['story', 'bug']) &&
     isStr(v.title) &&
+    (v.jiraIssueKey === undefined || (isStr(v.jiraIssueKey) && v.jiraIssueKey.trim().length > 0)) &&
     isStr(v.description) &&
     oneOf(v.priority, ['low', 'medium', 'high', 'critical']) &&
     Array.isArray(v.acceptanceCriteria) &&

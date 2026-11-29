@@ -2,9 +2,12 @@ import type { AppData } from '../../domain/types'
 import { parseAppData } from '../../repository/storage'
 import { integrityProblem } from '../../repository/validate'
 
+const BYTES_PER_MEBIBYTE = 1024 * 1024
+
 /** Larger than any realistic SprintLab backup, and near browser storage limits. */
-export const MAX_IMPORT_BYTES = 5 * 1024 * 1024
-export const TOO_LARGE_MESSAGE = 'This file is larger than 5 MB, which is too large for a SprintLab backup.'
+export const MAX_IMPORT_BYTES = 5 * BYTES_PER_MEBIBYTE
+export const MAX_IMPORT_SIZE_LABEL = `${MAX_IMPORT_BYTES / BYTES_PER_MEBIBYTE} MB`
+export const TOO_LARGE_MESSAGE = `This file is larger than ${MAX_IMPORT_SIZE_LABEL}, which is too large for a SprintLab backup.`
 
 export type ImportCheck = { ok: true; data: AppData } | { ok: false; message: string }
 
