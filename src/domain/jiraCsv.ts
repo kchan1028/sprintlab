@@ -6,29 +6,40 @@ export interface JiraIssue {
   input: Pick<WorkItemInput, 'title'> & Partial<Pick<WorkItemInput, 'type' | 'description' | 'priority'>>
   fullSummary?: string
   /** Set when the CSV has comments and no Description column, so an update can keep the existing description. */
-  comments?: string
+  comments?: string[]
   status?: Status
   assignee?: string | null
 }
 
 const COMMENT_HEADING = 'Jira comments'
 
-/** Drops a previously imported comment section so a later import can replace it. */
-function withoutImportedComments(description: string): string {
-  const marker = `\n\n${COMMENT_HEADING}\n\n`
-  const at = description.indexOf(marker)
-  if (at >= 0) return description.slice(0, at)
-  return description.startsWith(`${COMMENT_HEADING}\n\n`) ? '' : description
+function escapeRegExp(value: string): string {
+  return value.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
 }
 
-/** Description to store. A Description column replaces it. Comments alone replace only the comment section. */
+/** Inserts one comment. The same opening line is updated in place; other text is left alone. */
+function upsertComment(description: string, entry: string): string {
+  if (description.includes(entry)) return description
+  const splitAt = entry.indexOf('\n')
+  const header = splitAt === -1 ? entry : entry.slice(0, splitAt)
+  const pattern = new RegExp(`(?:^|\\n\\n)${escapeRegExp(header)}(?:\\n(?!\\n)[^\\n]*)*(?=\\n\\n|$)`)
+  if (pattern.test(description)) {
+    return description.replace(pattern, (match) => (match.startsWith('\n\n') ? `\n\n${entry}` : entry))
+  }
+  const heading = `\n\n${COMMENT_HEADING}\n\n`
+  if (description.includes(heading) || description.startsWith(`${COMMENT_HEADING}\n\n`)) {
+    return `${description}\n\n${entry}`
+  }
+  return [description, `${COMMENT_HEADING}\n\n${entry}`].filter(Boolean).join('\n\n')
+}
+
+/** Description to store. A Description column replaces it. Comments alone are added or updated one by one. */
 export function jiraImportDescription(issue: JiraIssue, existing = `Jira issue ${issue.key}`): string {
   if (issue.input.description !== undefined) return issue.input.description
-  const base = issue.comments ? withoutImportedComments(existing) : existing
-  const hasSummary = issue.fullSummary && !`\n\n${base}\n\n`.includes(`\n\n${issue.fullSummary}\n\n`)
-  const withSummary = hasSummary ? [base, issue.fullSummary].filter(Boolean).join('\n\n') : base
-  if (!issue.comments) return withSummary
-  return [withSummary, issue.comments].filter(Boolean).join('\n\n')
+  const hasSummary = issue.fullSummary && !`\n\n${existing}\n\n`.includes(`\n\n${issue.fullSummary}\n\n`)
+  let description = hasSummary ? [existing, issue.fullSummary].filter(Boolean).join('\n\n') : existing
+  for (const entry of issue.comments ?? []) description = upsertComment(description, entry)
+  return description
 }
 
 type JiraCheck = { ok: true; issues: JiraIssue[] } | { ok: false; message: string }
@@ -131,7 +142,7 @@ export function checkJiraCsv(text: string): JiraCheck {
     issues.push({
       key: normalizedKey,
       ...(shortenTitle && description < 0 ? { fullSummary } : {}),
-      ...(commentBlock && description < 0 ? { comments: commentBlock } : {}),
+      ...(commentText.length && description < 0 ? { comments: commentText } : {}),
       ...(assignee >= 0 && { assignee: row[assignee].trim() || null }),
       input,
       status: status < 0 ? undefined : statuses.get(row[status].trim().toLowerCase()) ?? 'backlog',

@@ -55,20 +55,32 @@ describe('Jira issue exports', () => {
   })
 
   it('saves comments when the export has no Description column', () => {
-    const comments = 'Jira comments\n\n01/Jan/24 9:00 AM\nLooks good'
+    const entry = '01/Jan/24 9:00 AM\nLooks good'
     const result = checkJiraCsv('Summary,Issue key,Comment\nCheck tires,BIKE-3,01/Jan/24 9:00 AM;;Looks good\n')
     expect(result).toMatchObject({
       ok: true,
-      issues: [{ key: 'BIKE-3', comments, input: { title: 'Check tires' } }],
+      issues: [{ key: 'BIKE-3', comments: [entry], input: { title: 'Check tires' } }],
     })
     if (!result.ok) return
     const [issue] = result.issues
-    expect(jiraImportDescription(issue)).toBe(`Jira issue BIKE-3\n\n${comments}`)
-    expect(jiraImportDescription(issue, 'Keep my notes')).toBe(`Keep my notes\n\n${comments}`)
-    const edited = 'Jira comments\n\n01/Jan/24 9:00 AM\nOld wording\n\n02/Jan/24 9:00 AM — Sam\nUnchanged'
-    expect(jiraImportDescription(issue, `Keep my notes\n\n${edited}`)).toBe(`Keep my notes\n\n${comments}`)
-    expect(jiraImportDescription({ ...issue, comments: undefined }, `Keep my notes\n\n${comments}`)).toBe(
-      `Keep my notes\n\n${comments}`,
+    expect(jiraImportDescription(issue)).toBe(`Jira issue BIKE-3\n\nJira comments\n\n${entry}`)
+    expect(jiraImportDescription(issue, 'Keep my notes')).toBe(`Keep my notes\n\nJira comments\n\n${entry}`)
+    const existing = [
+      'Keep my notes',
+      'Jira comments',
+      '01/Jan/24 9:00 AM\nOld wording',
+      '02/Jan/24 9:00 AM — Sam\nUnchanged',
+      'Added after the comments',
+    ].join('\n\n')
+    expect(jiraImportDescription(issue, existing)).toBe([
+      'Keep my notes',
+      'Jira comments',
+      entry,
+      '02/Jan/24 9:00 AM — Sam\nUnchanged',
+      'Added after the comments',
+    ].join('\n\n'))
+    expect(jiraImportDescription(issue, `Talked about Jira comments yesterday\n\n${entry}`)).toBe(
+      `Talked about Jira comments yesterday\n\n${entry}`,
     )
   })
 
