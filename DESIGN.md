@@ -13,12 +13,14 @@ Semantic custom properties use CSS `light-dark()` with `color-scheme`. Explicit 
 | Role | Light | Dark |
 |---|---|---|
 | Canvas | `#f3efe6` | `#14110e` |
-| Text / surface | `#1c1915` / `#fffdf8` | `#f3efe6` / `#1e1a16` |
-| Muted text | `#3f3832` | `#cbbfaf` |
-| Border / control border | `#ddd4c4` / `#8d8272` | `#7a6e62` / `#8d8272` |
+| Text / surface | `#1c1915` / `#fffdf8` | `#f3efe6` / `#34302a` |
+| Muted text | `#3f3832` | `#ded2c2` |
+| Border / control border | `#ddd4c4` / `#8d8272` | `#85796c` / `#b5a695` |
 | Link, focus, primary surface | `#0e4f42` | `#9ee0d2` |
 | Primary text | `#fffdf8` | `#14110e` |
-| Column surface | `#efe8db` | `#2a241f` |
+| Column surface | `#efe8db` | `#211e1a` |
+| Secondary control hover | `#efe8db` | `#484139` |
+| Progress track / fill | `#efe8db` / `#0e4f42` | `#85796c` / `#b1eddf` |
 | Error text / surface | `#9f1d1d` / `#f8ece8` | `#ffb4a9` / `#3a221c` |
 | Active / success | `#0e4f42` | `#8fddc4` |
 | Completed | `#3d2a6d` | `#d4c4f5` |
