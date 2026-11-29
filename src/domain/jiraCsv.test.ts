@@ -39,7 +39,9 @@ describe('Jira issue exports', () => {
       'Summary,Issue key,Description,Comment,Comment\n' +
       'Fix brakes,BIKE-1,Pad worn,"04/Sep/24 10:15 AM;Jane Doe;Replace the pads","05/Sep/24 9:00 AM;712020:abc;Second; still one comment"\n' +
       'Check tires,BIKE-2,,,\n' +
-      'Note only,BIKE-3,,Just a note,\n',
+      'Note only,BIKE-3,,Just a note,\n' +
+      'Plain text,BIKE-4,,Check brakes; inspect pads; replace cable,\n' +
+      'Numeric date,BIKE-5,,"29/10/22 21:40 PM;admin;Import comment",\n',
     )
     expect(result).toMatchObject({
       ok: true,
@@ -54,6 +56,16 @@ describe('Jira issue exports', () => {
         },
         { key: 'BIKE-2', comments: [], input: { description: 'Jira issue BIKE-2' } },
         { key: 'BIKE-3', comments: ['Just a note'], input: { description: 'Jira issue BIKE-3' } },
+        {
+          key: 'BIKE-4',
+          comments: ['Check brakes; inspect pads; replace cable'],
+          input: { description: 'Jira issue BIKE-4' },
+        },
+        {
+          key: 'BIKE-5',
+          comments: ['29/10/22 21:40 PM — admin\nImport comment'],
+          input: { description: 'Jira issue BIKE-5' },
+        },
       ],
     })
   })

@@ -33,6 +33,8 @@ const statuses = new Map<string, Status>([
 ])
 
 /** Jira writes each comment as `created;author;body`. The body may contain semicolons. */
+const jiraCommentTime = /^\d{1,4}[/.-][A-Za-z0-9]{1,9}[/.-]\d{1,4}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?(?: ?[AP]M)?)?$/i
+
 function formatJiraComment(raw: string): string {
   const text = raw.trim()
   const authorAt = text.indexOf(';')
@@ -41,7 +43,7 @@ function formatJiraComment(raw: string): string {
   const when = text.slice(0, authorAt).trim()
   const author = text.slice(authorAt + 1, bodyAt).trim()
   const body = text.slice(bodyAt + 1).trim()
-  if (!when || !body) return text
+  if (!jiraCommentTime.test(when) || !body) return text
   return author ? `${when} — ${author}\n${body}` : `${when}\n${body}`
 }
 
