@@ -20,6 +20,12 @@ const LIGHT_SUBTLE = 'rgb(239, 232, 219)'
 const DARK_SUBTLE = 'rgb(33, 30, 26)'
 const LIGHT_SURFACE = 'rgb(255, 253, 248)'
 const DARK_SURFACE = 'rgb(52, 48, 42)'
+const LIGHT_CANVAS = 'rgb(243, 239, 230)'
+const DARK_CANVAS = 'rgb(20, 17, 14)'
+const LIGHT_MUTED = 'rgb(63, 56, 50)'
+const DARK_MUTED = 'rgb(222, 210, 194)'
+const LIGHT_BORDER = 'rgb(221, 212, 196)'
+const DARK_BORDER = 'rgb(133, 121, 108)'
 const LIGHT_CONTROL_BORDER = 'rgb(141, 130, 114)'
 const DARK_CONTROL_BORDER = 'rgb(181, 166, 149)'
 
@@ -225,7 +231,9 @@ test('radios use the theme accent and progress uses a readable fill', async ({ p
     const accent = appearance === 'light' ? LIGHT_PRIMARY : DARK_PRIMARY
     await expect(radio).toHaveCSS('accent-color', accent)
     const fill = appearance === 'light' ? accent : 'rgb(177, 237, 223)'
+    const trackColor = appearance === 'light' ? LIGHT_SUBTLE : DARK_BORDER
     await expect(progress).toHaveCSS('accent-color', fill)
+    await expect(progress).toHaveCSS('background-color', trackColor)
     const track = await progress.evaluate((element) => {
       const view = element.ownerDocument.defaultView
       if (!view) throw new Error('missing window')
@@ -236,6 +244,29 @@ test('radios use the theme accent and progress uses a readable fill', async ({ p
       expect(contrast(track, DARK_SURFACE)).toBeGreaterThanOrEqual(3)
     }
     await expect(page.locator('html')).toHaveCSS('accent-color', accent)
+  }
+})
+
+test('secondary text and panel borders stay distinct on the dark canvas @smoke', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'add a demo project' }).click()
+  const tagline = page.getByText('A small project and bug tracker for a solo developer.')
+  const description = page.getByText('Demo data based on SprintLab')
+  const list = page.getByRole('list')
+  for (const appearance of ['light', 'dark'] as const) {
+    await page.getByLabel('Appearance').selectOption(appearance)
+    const muted = appearance === 'light' ? LIGHT_MUTED : DARK_MUTED
+    const canvas = appearance === 'light' ? LIGHT_CANVAS : DARK_CANVAS
+    const surface = appearance === 'light' ? LIGHT_SURFACE : DARK_SURFACE
+    const border = appearance === 'light' ? LIGHT_BORDER : DARK_BORDER
+    await expect(tagline).toHaveCSS('color', muted)
+    await expect(page.locator('body')).toHaveCSS('background-color', canvas)
+    expect(contrast(muted, canvas)).toBeGreaterThanOrEqual(4.5)
+    await expect(description).toHaveCSS('color', muted)
+    await expect(list).toHaveCSS('background-color', surface)
+    await expect(list).toHaveCSS('border-top-color', border)
+    expect(contrast(muted, surface)).toBeGreaterThanOrEqual(4.5)
+    if (appearance === 'dark') expect(contrast(border, surface)).toBeGreaterThanOrEqual(3)
   }
 })
 
