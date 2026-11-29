@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest'
+import type { WorkItem } from './types'
+import { slugify, storyAssigneeName, storyExportFilename, storyTicket, storyToMarkdown } from './storyExport'
+
+const item = (overrides: Partial<WorkItem> = {}): WorkItem => ({
+  id: '3f9a2c1b-7d4e-4a1f-9b2c-1234567890ab',
+  projectId: 'p1',
+  type: 'story',
+  title: 'Add dark mode',
+  description: '',
+  priority: 'medium',
+  acceptanceCriteria: [],
+  status: 'backlog',
+  sprintId: null,
+  createdAt: '2026-11-29T10:00:00.000Z',
+  updatedAt: '2026-11-29T10:00:00.000Z',
+  ...overrides,
+})
+
+describe('slugify', () => {
+  it.each([
+    ['Fix login', 'fix-login'],
+    ['  Café: émigré’s “quotes” & <tags>!  ', 'cafe-emigre-s-quotes-tags'],
+    ['PROJ-12', 'proj-12'],
+    ['a---b___c', 'a-b-c'],
+    ['🚀', ''],
+  ])('%j becomes %j', (text, slug) => {
+    expect(slugify(text)).toBe(slug)
+  })
+
+  it('cuts long text at a word boundary without a trailing dash', () => {
+    const slug = slugify('word '.repeat(30), 40)
+    expect(slug.length).toBeLessThanOrEqual(40)
+    expect(slug).not.toMatch(/-$/)
+    expect(slug).toMatch(/^word(-word)*$/)
+  })
+})
+
+describe('storyTicket', () => {
+  it('uses the Jira key when the story has one', () => {
+    expect(storyTicket(item({ jiraIssueKey: 'PROJ-12' }))).toBe('PROJ-12')
+  })
+
+  it('falls back to the first 8 characters of the id', () => {
+    expect(storyTicket(item())).toBe('3f9a2c1b')
+  })
+})
+
+describe('storyAssigneeName', () => {
+  const people = [{ id: 'a1', name: 'Alex Kim' }]
+
+  it('prefers the SprintLab assignee, then the Jira assignee, then unassigned', () => {
+    expect(storyAssigneeName(item({ assigneeId: 'a1', jiraAssignee: 'Sam' }), people)).toBe('Alex Kim')
+    expect(storyAssigneeName(item({ jiraAssignee: 'Sam Lee' }), people)).toBe('Sam Lee')
+    expect(storyAssigneeName(item({ jiraAssignee: null }), people)).toBe('Unassigned')
+    expect(storyAssigneeName(item(), people)).toBe('Unassigned')
+  })
+
+  it('treats an assignee id with no matching person as unassigned', () => {
+    expect(storyAssigneeName(item({ assigneeId: 'gone' }), people)).toBe('Unassigned')
+  })
+})
+
+describe('storyExportFilename', () => {
+  it('follows sprintlab-assignee-ticket-title.md', () => {
+    expect(storyExportFilename(item({ jiraIssueKey: 'PROJ-12', title: 'Fix login' }), 'Alex Kim')).toBe(
+      'sprintlab-alex-kim-proj-12-fix-login.md',
+    )
+    expect(storyExportFilename(item(), 'Unassigned')).toBe('sprintlab-unassigned-3f9a2c1b-add-dark-mode.md')
+  })
+
+  it('keeps every part when a name or title has no letters or digits', () => {
+    expect(storyExportFilename(item({ title: '🚀🚀' }), '✨')).toBe('sprintlab-unassigned-3f9a2c1b-story.md')
+  })
+
+  it('stays a safe, bounded filename for a 120-character title', () => {
+    const name = storyExportFilename(item({ title: 'Long title '.repeat(11) }), 'A'.repeat(80))
+    expect(name).toMatch(/^sprintlab-[a-z0-9-]+\.md$/)
+    expect(name.length).toBeLessThanOrEqual(120)
+  })
+})
+
+describe('storyToMarkdown', () => {
+  it('writes the story with its fields, description and criteria checklist', () => {
+    const md = storyToMarkdown(
+      item({
+        jiraIssueKey: 'PROJ-12',
+        type: 'bug',
+        title: 'Fix login',
+        status: 'in_progress',
+        priority: 'high',
+        description: 'Users are logged out.\n\nSteps below.',
+        acceptanceCriteria: ['Session survives reload', 'Error shown on failure'],
+      }),
+      { assigneeName: 'Alex Kim', projectName: 'SprintLab', sprintName: 'Sprint 3' },
+    )
+    expect(md).toBe(
+      [
+        '# Fix login',
+        '',
+        '- Ticket: PROJ-12',
+        '- Project: SprintLab',
+        '- Type: Bug',
+        '- Status: In Progress',
+        '- Priority: High',
+        '- Assignee: Alex Kim',
+        '- Sprint: Sprint 3',
+        '',
+        '## Description',
+        '',
+        'Users are logged out.\n\nSteps below.',
+        '',
+        '## Acceptance criteria',
+        '',
+        '- [ ] Session survives reload',
+        '- [ ] Error shown on failure',
+        '',
+      ].join('\n'),
+    )
+  })
+
+  it('says so when there is no sprint, description or criteria', () => {
+    const md = storyToMarkdown(item(), { assigneeName: 'Unassigned', projectName: 'SprintLab', sprintName: null })
+    expect(md).toContain('- Sprint: No sprint')
+    expect(md).toContain('## Description\n\nNo description.')
+    expect(md).toContain('## Acceptance criteria\n\nNo acceptance criteria yet.')
+  })
+
+  it('keeps a one-line title even if it contains line breaks', () => {
+    expect(storyToMarkdown(item({ title: 'Two\nlines' }), { assigneeName: 'Unassigned', projectName: 'P', sprintName: null }))
+      .toMatch(/^# Two lines\n/)
+  })
+})
