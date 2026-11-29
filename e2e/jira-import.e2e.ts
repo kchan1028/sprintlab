@@ -232,6 +232,84 @@ test('@smoke reimport updates the matching item and keeps its sprint and accepta
   expect(saved.workItems.find((item: { id: string }) => item.id === 'w-other')).toEqual(untouched)
 })
 
+test('@smoke reimport keeps status on a completed sprint and still moves an active sprint item', async ({ page }) => {
+  const completedItem = workItem({
+    id: 'w-done',
+    title: 'Old brakes',
+    description: 'Jira issue BIKE-53\n\nOld text',
+    acceptanceCriteria: ['Stops safely'],
+    sprintId: 's1',
+    status: 'done',
+    jiraIssueKey: 'BIKE-53',
+  })
+  const activeItem = workItem({
+    id: 'w-active',
+    title: 'Old tires',
+    description: 'Jira issue BIKE-54',
+    sprintId: 's2',
+    status: 'ready',
+    jiraIssueKey: 'BIKE-54',
+  })
+  await seed(page, appData({
+    projects: [project('p1', 'Bike calculator')],
+    workItems: [completedItem, activeItem],
+    sprints: [
+      { ...activeSprint, state: 'completed' },
+      { ...activeSprint, id: 's2', name: 'Sprint 2', state: 'active' },
+    ],
+  }))
+  await page.goto('/data')
+
+  await uploadCsv(
+    page,
+    'issues.csv',
+    'Summary,Issue key,Status\nFix brakes,BIKE-53,In Progress\nFix tires,BIKE-54,In Progress',
+  )
+  await page.getByLabel('Destination project').selectOption({ label: 'Bike calculator' })
+  await expect(page.getByText('0 to add and 2 to update.')).toBeVisible()
+  await expect(page.getByText(
+    'Matching issues overwrite the fields included in the CSV. Sprint assignments and acceptance criteria are kept. Items in completed sprints keep their current status.',
+  )).toBeVisible()
+  await page.getByRole('button', { name: 'Import Jira issues' }).click()
+  await expect(page.getByRole('status')).toHaveText('Imported issues.csv into Bike calculator. Added 0 and updated 2.')
+  await expect(page.getByLabel('Jira CSV file (.csv)')).toBeFocused()
+
+  await page.goto('/projects/p1?sprint=all')
+  const done = page.getByRole('region', { name: /^Done/ })
+  const inProgress = page.getByRole('region', { name: /^In Progress/ })
+  const brakes = done.getByRole('listitem').filter({ hasText: 'Fix brakes' })
+  const tires = inProgress.getByRole('listitem').filter({ hasText: 'Fix tires' })
+  await expect(brakes).toBeVisible()
+  await expect(inProgress.getByRole('heading', { name: 'Fix brakes' })).toHaveCount(0)
+  await expect(brakes.getByLabel('Status of Fix brakes')).toHaveValue('done')
+  await expect(brakes.getByLabel('Sprint for Fix brakes')).toHaveValue('s1')
+  await brakes.getByText('Details and sprint').click()
+  await expect(brakes.getByText('Stops safely')).toBeVisible()
+  await expect(tires).toBeVisible()
+  await expect(tires.getByLabel('Status of Fix tires')).toHaveValue('in_progress')
+  await expect(tires.getByLabel('Sprint for Fix tires')).toHaveValue('s2')
+
+  const saved = JSON.parse((await storedRaw(page)) ?? 'null')
+  expect(saved.sprints.map((sprint: { id: string; state: string }) => [sprint.id, sprint.state])).toEqual([
+    ['s1', 'completed'],
+    ['s2', 'active'],
+  ])
+  expect(saved.workItems.find((item: { id: string }) => item.id === 'w-done')).toMatchObject({
+    title: 'Fix brakes',
+    status: 'done',
+    sprintId: 's1',
+    jiraIssueKey: 'BIKE-53',
+    acceptanceCriteria: ['Stops safely'],
+    description: 'Jira issue BIKE-53\n\nOld text',
+  })
+  expect(saved.workItems.find((item: { id: string }) => item.id === 'w-active')).toMatchObject({
+    title: 'Fix tires',
+    status: 'in_progress',
+    sprintId: 's2',
+    jiraIssueKey: 'BIKE-54',
+  })
+})
+
 test('a destination with two matches for one Jira key cannot be imported', async ({ page }) => {
   const duplicates = appData({
     projects: [project('p1', 'Bike calculator')],
