@@ -69,6 +69,20 @@ describe('Board', () => {
     expect(storedItem('w1')).toMatchObject({ status: 'review', updatedAt: '2026-11-15T10:00:00.000Z' })
   })
 
+  it('shows the Jira issue key on an imported item', () => {
+    saveData({
+      ...emptyData(),
+      projects: [project],
+      workItems: [
+        { ...item('w1', 'Fix brakes', 'backlog'), jiraIssueKey: 'BIKE-53' },
+        item('w2', 'Local only', 'ready'),
+      ],
+    })
+    renderApp('/projects/p1')
+    expect(within(column('Backlog')).getByText('Jira issue: BIKE-53')).toBeInTheDocument()
+    expect(within(column('Ready')).queryByText(/Jira issue:/)).not.toBeInTheDocument()
+  })
+
   it('can be operated by keyboard alone', async () => {
     const user = userEvent.setup()
     renderApp('/projects/p1')
