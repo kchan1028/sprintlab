@@ -21,6 +21,7 @@ src/features/workItems/**=e2e/palette.e2e.ts
 src/features/workItems/**=e2e/workspace.e2e.ts
 src/index.css=e2e/palette.e2e.ts
 src/index.css=e2e/platform.e2e.ts
+src/index.css=e2e/visual-system.e2e.ts
 src/index.css=e2e/workspace.e2e.ts
 src/repository/**=e2e/main-flow.e2e.ts
 src/repository/validate.ts=e2e/jira-import.e2e.ts
