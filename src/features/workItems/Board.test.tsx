@@ -69,6 +69,20 @@ describe('Board', () => {
     expect(storedItem('w1')).toMatchObject({ status: 'review', updatedAt: '2026-11-15T10:00:00.000Z' })
   })
 
+  it('shows the Jira issue key on an imported item', () => {
+    saveData({
+      ...emptyData(),
+      projects: [project],
+      workItems: [
+        { ...item('w1', 'Fix brakes', 'backlog'), jiraIssueKey: 'BIKE-53' },
+        item('w2', 'Local only', 'ready'),
+      ],
+    })
+    renderApp('/projects/p1')
+    expect(within(column('Backlog')).getByText('Jira issue: BIKE-53')).toBeInTheDocument()
+    expect(within(column('Ready')).queryByText(/Jira issue:/)).not.toBeInTheDocument()
+  })
+
   it('can be operated by keyboard alone', async () => {
     const user = userEvent.setup()
     renderApp('/projects/p1')
@@ -121,5 +135,33 @@ describe('Board', () => {
     await user.click(screen.getByRole('button', { name: 'Edit Fix crash' }))
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(storedItem('w2')?.status).toBe('in_progress')
+  })
+})
+
+describe('Story export', () => {
+  it('downloads a story as Markdown named sprintlab-assignee-ticket-title', async () => {
+    const user = userEvent.setup()
+    saveData({
+      ...emptyData(),
+      projects: [project],
+      assignees: [{ id: 'a1', name: 'Alex Kim' }],
+      workItems: [{ ...item('w3', 'Fix login', 'in_progress'), jiraIssueKey: 'PROJ-12', assigneeId: 'a1', acceptanceCriteria: ['Session survives reload'] }],
+    })
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const names: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download)
+    })
+    renderApp('/projects/p1?sprint=all')
+    await user.click(screen.getByRole('button', { name: 'Export as Markdown for Fix login' }))
+    expect(names).toEqual(['sprintlab-alex-kim-proj-12-fix-login.md'])
+    const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob
+    expect(blob.type).toBe('text/markdown')
+    const markdown = await blob.text()
+    expect(markdown).toMatch(/^# Fix login\n/)
+    expect(markdown).toContain('- Project: Bike calculator')
+    expect(markdown).toContain('- Assignee: Alex Kim')
+    expect(markdown).toContain('- [ ] Session survives reload')
   })
 })

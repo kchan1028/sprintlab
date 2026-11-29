@@ -1,19 +1,19 @@
 :root {
   color-scheme: light dark;
-  --canvas: light-dark(#f3efe6, #14110e);
-  --surface: light-dark(#fffdf8, #34302a);
-  --subtle: light-dark(#efe8db, #211e1a);
-  --control-hover: light-dark(var(--subtle), #484139);
-  --progress-track: light-dark(var(--subtle), var(--border));
+  --canvas: light-dark(#f3efe6, #111318);
+  --surface: light-dark(#fffdf8, #1e232c);
+  --subtle: light-dark(#efe8db, #171b22);
+  --control-hover: light-dark(var(--subtle), #292f3a);
+  --progress-track: light-dark(var(--subtle), #697789);
   --progress-fill: light-dark(var(--accent), #b1eddf);
-  --text: light-dark(#1c1915, #f3efe6);
-  --muted: light-dark(#3f3832, #ded2c2);
-  --border: light-dark(#ddd4c4, #85796c);
-  --control-border: light-dark(#8d8272, #b5a695);
+  --text: light-dark(#1c1915, #e9edf4);
+  --muted: light-dark(#3f3832, #aeb9c8);
+  --border: light-dark(#ddd4c4, #343d4a);
+  --control-border: light-dark(#8d8272, #788799);
   --accent: light-dark(#0e4f42, #9ee0d2);
   --primary: light-dark(#0e4f42, #9ee0d2);
   --primary-hover: light-dark(#0a3c32, #c9f3ea);
-  --primary-text: light-dark(#fffdf8, #14110e);
+  --primary-text: light-dark(#fffdf8, #111318);
   --danger: light-dark(#9f1d1d, #ffb4a9);
   --danger-hover: light-dark(#7a1515, #ffd0c8);
   --danger-surface: light-dark(#f8ece8, #3a221c);
@@ -521,7 +521,7 @@ fieldset.field legend {
 .current-sprint .status-breakdown { display: flex; flex-wrap: wrap; margin-top: var(--space-2); }
 .current-sprint .sprint-row > :not(.sprint-summary):not(.work-progress) { grid-column: 1 / -1; }
 .current-sprint .sprint-summary > div:first-child { min-width: 0; flex: 1; }
-.current-sprint { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: var(--space-4); margin-bottom: 0; }
+.current-sprint { background: light-dark(var(--surface), var(--subtle)); border: 1px solid var(--border); border-radius: 12px; padding: var(--space-4); margin-bottom: 0; }
 .current-sprint > .section-header h2 { font-size: 1rem; color: var(--muted); margin: 0; }
 .current-sprint .sprint-row h3 { font-size: 1.125rem; margin: 0; overflow-wrap: anywhere; }
 .current-sprint .sprint-row .item-meta { margin: var(--space-1) 0 0; }

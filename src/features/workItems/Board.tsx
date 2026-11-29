@@ -16,6 +16,8 @@ interface BoardProps {
   onMove: (item: WorkItem, status: Status) => void
   onAssign: (item: WorkItem, sprintId: string | null) => void
   onEdit: (item: WorkItem) => void
+  /** Downloads the item as a Markdown file. Read-only, so it stays available while a form is open. */
+  onExport: (item: WorkItem) => void
   /** Lets the parent return focus to an item's Edit button after its form closes. */
   editButtonRef?: (itemId: string) => (el: HTMLButtonElement | null) => void
 }
@@ -38,6 +40,7 @@ export function Board({
   onMove,
   onAssign,
   onEdit,
+  onExport,
   editButtonRef,
 }: BoardProps) {
   const assigneeNames = new Map(assignees.map((person) => [person.id, person.name]))
@@ -78,6 +81,7 @@ export function Board({
                       {item.acceptanceCriteria.length > 0 && (
                         <p className="item-meta">{criteriaLabel(item.acceptanceCriteria.length)}</p>
                       )}
+                      {item.jiraIssueKey && <p className="item-meta">Jira issue: {item.jiraIssueKey}</p>}
                       {item.assigneeId && <p className="item-meta">SprintLab assignee: {assigneeNames.get(item.assigneeId) ?? 'Unknown assignee'}</p>}
                       {item.jiraAssignee !== undefined && <p className="item-meta">Jira assignee: {item.jiraAssignee ?? 'Unassigned'}</p>}
                       <p className="card-sprint">{current ? `Sprint: ${current.name}` : 'No sprint assigned'}</p>
@@ -149,6 +153,9 @@ export function Board({
                             {item.acceptanceCriteria.map((criterion, index) => <li key={index}>{criterion}</li>)}
                           </ul>
                         ) : <p className="field-hint">No acceptance criteria yet.</p>}
+                        <button type="button" className="item-export" onClick={() => onExport(item)}>
+                          Export as Markdown{' '}<span className="visually-hidden">for {item.title}</span>
+                        </button>
                       </details>
                     </li>
                   )
