@@ -105,6 +105,30 @@ describe('Board', () => {
     expect(within(column('Done')).getByRole('heading', { name: 'Fix crash' })).toBeInTheDocument()
   })
 
+  it('shows Jira comments inside the card details', async () => {
+    const user = userEvent.setup()
+    saveData({
+      ...emptyData(),
+      projects: [project],
+      workItems: [
+        { ...item('w1', 'Export data', 'backlog'), jiraComments: ['01/Jan/24 9:00 AM — Sam\nLooks good'] },
+        item('w2', 'Fix crash', 'in_progress'),
+      ],
+    })
+    renderApp('/projects/p1')
+
+    const exportCard = screen.getByRole('heading', { name: 'Export data' }).closest('li')
+    if (!exportCard) throw new Error('expected the Export data card')
+    await user.click(within(exportCard).getByText('Details and sprint'))
+    expect(within(exportCard).getByRole('heading', { name: 'Jira comments' })).toBeInTheDocument()
+    expect(within(exportCard).getByText(/Looks good/)).toBeInTheDocument()
+
+    const crashCard = screen.getByRole('heading', { name: 'Fix crash' }).closest('li')
+    if (!crashCard) throw new Error('expected the Fix crash card')
+    await user.click(within(crashCard).getByText('Details and sprint'))
+    expect(within(crashCard).queryByRole('heading', { name: 'Jira comments' })).not.toBeInTheDocument()
+  })
+
   it('keeps the status when an item is edited', async () => {
     const user = userEvent.setup()
     renderApp('/projects/p1')

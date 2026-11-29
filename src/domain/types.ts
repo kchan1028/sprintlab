@@ -28,6 +28,8 @@ export interface WorkItem {
   title: string
   jiraIssueKey?: string
   jiraAssignee?: string | null
+  /** Replaced when a Jira CSV includes Comment columns. Omitted when that column is absent. */
+  jiraComments?: string[]
   assigneeId?: string | null
   description: string
   priority: Priority

@@ -321,6 +321,53 @@ describe('Jira CSV import', () => {
     })
   })
 
+  it('stores Jira comments apart from the description and replaces them on reimport', async () => {
+    const user = userEvent.setup()
+    const notes = 'Keep my notes\n\nJira comments\n\nOld text'
+    const seeded = { ...current.workItems[0], description: notes, jiraIssueKey: 'BIKE-53' }
+    saveData({ ...current, workItems: [seeded, ...current.workItems.slice(1)] })
+    renderApp('/data')
+    const upload = (csv: string) => user.upload(
+      screen.getByLabelText('Jira CSV file (.csv)'),
+      new File([csv], 'issues.csv', { type: 'text/csv' }),
+    )
+    const confirm = async () => {
+      expect(await screen.findByText(/0 to add and 1 to update/)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Import Jira issues' }))
+    }
+
+    await upload(
+      'Summary,Issue key,Comment,Comment\n' +
+      'Fix brakes,BIKE-53,01/Jan/24 9:00 AM;;Looks good,"01/Jan/24 9:00 AM;Sam;Second comment"\n',
+    )
+    await user.selectOptions(await screen.findByLabelText('Destination project'), 'p1')
+    await confirm()
+    expect(stored().workItems[0]).toMatchObject({
+      description: notes,
+      jiraComments: [
+        '01/Jan/24 9:00 AM\nLooks good',
+        '01/Jan/24 9:00 AM — Sam\nSecond comment',
+      ],
+    })
+
+    await upload('Summary,Issue key,Comment\nFix brakes,BIKE-53,"02/Jan/24 9:00 AM;Sam;Shorter"\n')
+    await confirm()
+    expect(stored().workItems[0]).toMatchObject({
+      description: notes,
+      jiraComments: ['02/Jan/24 9:00 AM — Sam\nShorter'],
+    })
+
+    await upload('Summary,Issue key\nFix brakes,BIKE-53\n')
+    await confirm()
+    expect(stored().workItems[0].jiraComments).toEqual(['02/Jan/24 9:00 AM — Sam\nShorter'])
+    expect(stored().workItems[0].description).toBe(notes)
+
+    await upload('Summary,Issue key,Comment\nFix brakes,BIKE-53,\n')
+    await confirm()
+    expect(stored().workItems[0].jiraComments).toEqual([])
+    expect(stored().workItems[0].description).toBe(notes)
+  })
+
   it('blocks an import when the destination has duplicate matches for a Jira key', async () => {
     const user = userEvent.setup()
     const duplicates = {

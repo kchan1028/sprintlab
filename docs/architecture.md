@@ -66,6 +66,7 @@ interface WorkItem {
   type: 'story' | 'bug';
   title: string;           // required
   description: string;
+  jiraComments?: string[]; // present when a Jira CSV included Comment columns
   priority: Priority;
   acceptanceCriteria: string[];
   status: Status;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkJiraCsv } from './jiraCsv'
+import { checkJiraCsv, jiraImportDescription } from './jiraCsv'
 import { WORK_ITEM_TITLE_MAX } from './workItem'
 
 describe('Jira issue exports', () => {
@@ -14,6 +14,7 @@ describe('Jira issue exports', () => {
       issues: [
         {
           key: 'BIKE-1',
+          comments: [],
           input: {
             title: 'Fix "front", brake', description: 'Jira issue BIKE-1\n\nFirst line\r\nSecond line',
             priority: 'critical', type: 'bug',
@@ -22,6 +23,7 @@ describe('Jira issue exports', () => {
         },
         {
           key: 'BIKE-2',
+          comments: [],
           input: {
             title: 'Check tires', description: 'Jira issue BIKE-2',
             priority: 'medium', type: 'story',
@@ -30,6 +32,59 @@ describe('Jira issue exports', () => {
         },
       ],
     })
+  })
+
+  it('keeps every Jira comment, including bodies that contain semicolons', () => {
+    const result = checkJiraCsv(
+      'Summary,Issue key,Description,Comment,Comment\n' +
+      'Fix brakes,BIKE-1,Pad worn,"04/Sep/24 10:15 AM;Jane Doe;Replace the pads","05/Sep/24 9:00 AM;712020:abc;Second; still one comment"\n' +
+      'Check tires,BIKE-2,,,\n' +
+      'Note only,BIKE-3,,Just a note,\n' +
+      'Plain text,BIKE-4,,Check brakes; inspect pads; replace cable,\n' +
+      'Numeric date,BIKE-5,,"29/10/22 21:40 PM;admin;Import comment",\n',
+    )
+    expect(result).toMatchObject({
+      ok: true,
+      issues: [
+        {
+          key: 'BIKE-1',
+          comments: [
+            '04/Sep/24 10:15 AM — Jane Doe\nReplace the pads',
+            '05/Sep/24 9:00 AM — 712020:abc\nSecond; still one comment',
+          ],
+          input: { description: 'Jira issue BIKE-1\n\nPad worn' },
+        },
+        { key: 'BIKE-2', comments: [], input: { description: 'Jira issue BIKE-2' } },
+        { key: 'BIKE-3', comments: ['Just a note'], input: { description: 'Jira issue BIKE-3' } },
+        {
+          key: 'BIKE-4',
+          comments: ['Check brakes; inspect pads; replace cable'],
+          input: { description: 'Jira issue BIKE-4' },
+        },
+        {
+          key: 'BIKE-5',
+          comments: ['29/10/22 21:40 PM — admin\nImport comment'],
+          input: { description: 'Jira issue BIKE-5' },
+        },
+      ],
+    })
+  })
+
+  it('keeps comments off the description when the export has no Description column', () => {
+    const entry = '01/Jan/24 9:00 AM\nLooks good'
+    const sameTime = '01/Jan/24 9:00 AM — Sam\nSecond comment'
+    const result = checkJiraCsv(
+      'Summary,Issue key,Comment,Comment\n' +
+      `Check tires,BIKE-3,01/Jan/24 9:00 AM;;${entry.split('\n')[1]},"01/Jan/24 9:00 AM;Sam;Second comment"\n`,
+    )
+    expect(result).toMatchObject({
+      ok: true,
+      issues: [{ key: 'BIKE-3', comments: [entry, sameTime], input: { title: 'Check tires' } }],
+    })
+    if (!result.ok) return
+    expect(jiraImportDescription(result.issues[0], 'Keep my notes\n\nJira comments\n\nOld text')).toBe(
+      'Keep my notes\n\nJira comments\n\nOld text',
+    )
   })
 
   it.each([true, false])('preserves long summaries when the Description column is present: %s', (withDescription) => {

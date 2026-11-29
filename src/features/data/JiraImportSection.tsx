@@ -3,17 +3,10 @@ import { Link } from 'react-router'
 import { createWorkItem, emptyWorkItemInput, toWorkItemInput, updateWorkItem } from '../../domain/workItem'
 import { useAppData } from '../../state/useAppData'
 import { MAX_IMPORT_BYTES, MAX_IMPORT_SIZE_LABEL } from './importFile'
-import { checkJiraCsv, type JiraIssue } from '../../domain/jiraCsv'
+import { checkJiraCsv, jiraImportDescription, type JiraIssue } from '../../domain/jiraCsv'
 import { planJiraImport } from '../../domain/jiraImportPlan'
 
 type Preview = { fileName: string; issues: JiraIssue[] }
-
-function importedDescription(issue: JiraIssue, existingDescription = `Jira issue ${issue.key}`): string {
-  if (issue.input.description !== undefined) return issue.input.description
-  if (!issue.fullSummary) return existingDescription
-  if (`\n\n${existingDescription}\n\n`.includes(`\n\n${issue.fullSummary}\n\n`)) return existingDescription
-  return [existingDescription, issue.fullSummary].filter(Boolean).join('\n\n')
-}
 
 function currentTimestamp(): string {
   return new Date().toISOString()
@@ -70,21 +63,23 @@ export function JiraImportSection({ announce, confirmation }: {
       ...createWorkItem({
         ...emptyWorkItemInput(),
         ...issue.input,
-        description: importedDescription(issue),
+        description: jiraImportDescription(issue),
       }, project.id, crypto.randomUUID(), now),
       jiraIssueKey: issue.key,
       ...(issue.assignee !== undefined && { jiraAssignee: issue.assignee }),
+      ...(issue.comments !== undefined && { jiraComments: issue.comments }),
       status: issue.status ?? 'backlog',
     }))
     const updated = plan.updated.map(({ issue, item, status }) => ({
       ...updateWorkItem(item, {
         ...toWorkItemInput(item),
         ...issue.input,
-        description: importedDescription(issue, item.description),
+        description: jiraImportDescription(issue, item.description),
       }, now),
       acceptanceCriteria: item.acceptanceCriteria,
       jiraIssueKey: issue.key,
       ...(issue.assignee !== undefined && { jiraAssignee: issue.assignee }),
+      ...(issue.comments !== undefined && { jiraComments: issue.comments }),
       status,
     }))
     dispatch({ type: 'workItems/imported', added, updated })
@@ -97,7 +92,7 @@ export function JiraImportSection({ announce, confirmation }: {
   return (
     <section className="data-section" aria-labelledby="jira-import-heading">
       <h3 id="jira-import-heading">Import from Jira</h3>
-      <p id="jira-import-help">Add or update Jira issues in a SprintLab project. In Jira, export CSV (All fields) using commas.</p>
+      <p id="jira-import-help">Add or update Jira issues in a SprintLab project. In Jira, export CSV (All fields) using commas. Comments are saved on the work item, separate from its description.</p>
       {data.projects.length === 0 ? (
         <p><Link to="/">Create a project</Link> to import its first issues.</p>
       ) : (

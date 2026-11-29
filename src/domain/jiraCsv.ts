@@ -5,8 +5,17 @@ export interface JiraIssue {
   key: string
   input: Pick<WorkItemInput, 'title'> & Partial<Pick<WorkItemInput, 'type' | 'description' | 'priority'>>
   fullSummary?: string
+  /** Present when the CSV has Comment columns, including an empty list when every cell is blank. */
+  comments?: string[]
   status?: Status
   assignee?: string | null
+}
+
+/** Description to store. A Description column replaces it. Comments are stored separately. */
+export function jiraImportDescription(issue: JiraIssue, existing = `Jira issue ${issue.key}`): string {
+  if (issue.input.description !== undefined) return issue.input.description
+  if (!issue.fullSummary || `\n\n${existing}\n\n`.includes(`\n\n${issue.fullSummary}\n\n`)) return existing
+  return [existing, issue.fullSummary].filter(Boolean).join('\n\n')
 }
 
 type JiraCheck = { ok: true; issues: JiraIssue[] } | { ok: false; message: string }
@@ -22,6 +31,21 @@ const statuses = new Map<string, Status>([
   ['in progress', 'in_progress'], ['in review', 'review'], ['review', 'review'],
   ['done', 'done'], ['resolved', 'done'], ['closed', 'done'],
 ])
+
+/** Jira writes each comment as `created;author;body`. The body may contain semicolons. */
+const jiraCommentTime = /^\d{1,4}[/.-][A-Za-z0-9]{1,9}[/.-]\d{1,4}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?(?: ?[AP]M)?)?$/i
+
+function formatJiraComment(raw: string): string {
+  const text = raw.trim()
+  const authorAt = text.indexOf(';')
+  const bodyAt = text.indexOf(';', authorAt + 1)
+  if (authorAt <= 0 || bodyAt < 0) return text
+  const when = text.slice(0, authorAt).trim()
+  const author = text.slice(authorAt + 1, bodyAt).trim()
+  const body = text.slice(bodyAt + 1).trim()
+  if (!jiraCommentTime.test(when) || !body) return text
+  return author ? `${when} — ${author}\n${body}` : `${when}\n${body}`
+}
 
 function readCsv(text: string): string[][] | null {
   const rows: string[][] = []
@@ -56,6 +80,7 @@ export function checkJiraCsv(text: string): JiraCheck {
   if (!records.length) return { ok: false, message: 'The CSV contains no issues.' }
 
   const description = columns.indexOf('description')
+  const comments = columns.flatMap((name, index) => name === 'comment' ? [index] : [])
   const issueType = columns.indexOf('issue type')
   const priority = columns.indexOf('priority')
   const status = columns.indexOf('status')
@@ -79,6 +104,9 @@ export function checkJiraCsv(text: string): JiraCheck {
       : fullSummary
     const input: JiraIssue['input'] = { title }
     if (issueType >= 0) input.type = row[issueType].trim().toLowerCase() === 'bug' ? 'bug' : 'story'
+    const commentText = comments.length
+      ? comments.map((column) => formatJiraComment(row[column] ?? '')).filter(Boolean)
+      : undefined
     if (description >= 0) {
       input.description = [
         'Jira issue ' + issueKey,
@@ -92,6 +120,7 @@ export function checkJiraCsv(text: string): JiraCheck {
     issues.push({
       key: normalizedKey,
       ...(shortenTitle && description < 0 ? { fullSummary } : {}),
+      ...(commentText !== undefined && { comments: commentText }),
       ...(assignee >= 0 && { assignee: row[assignee].trim() || null }),
       input,
       status: status < 0 ? undefined : statuses.get(row[status].trim().toLowerCase()) ?? 'backlog',
