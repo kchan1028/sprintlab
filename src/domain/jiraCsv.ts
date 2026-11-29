@@ -1,5 +1,5 @@
 import type { Priority, Status } from './types'
-import { emptyWorkItemInput, validateWorkItem, type WorkItemInput } from './workItem'
+import { emptyWorkItemInput, validateWorkItem, WORK_ITEM_TITLE_MAX, type WorkItemInput } from './workItem'
 
 export interface JiraIssue {
   key: string
@@ -69,10 +69,19 @@ export function checkJiraCsv(text: string): JiraCheck {
       return { ok: false, message: `Issue ${issueKey} appears more than once in the CSV.` }
     }
     seen.add(normalizedKey)
-    const input: JiraIssue['input'] = { title: row[summary].trim() }
+    const fullSummary = row[summary].trim()
+    const shortenTitle = fullSummary.length > WORK_ITEM_TITLE_MAX
+    const title = shortenTitle
+      ? fullSummary.slice(0, WORK_ITEM_TITLE_MAX - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd() + '…'
+      : fullSummary
+    const input: JiraIssue['input'] = { title }
     if (issueType >= 0) input.type = row[issueType].trim().toLowerCase() === 'bug' ? 'bug' : 'story'
-    if (description >= 0) {
-      input.description = ['Jira issue ' + issueKey, row[description].trim()].filter(Boolean).join('\n\n')
+    if (description >= 0 || shortenTitle) {
+      input.description = [
+        'Jira issue ' + issueKey,
+        shortenTitle ? fullSummary : '',
+        description >= 0 ? row[description].trim() : '',
+      ].filter(Boolean).join('\n\n')
     }
     if (priority >= 0) input.priority = priorities.get(row[priority].trim().toLowerCase()) ?? 'medium'
     const error = validateWorkItem({ ...emptyWorkItemInput(), ...input }).title
