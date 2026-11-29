@@ -184,6 +184,38 @@ describe('Jira CSV import', () => {
     { type: 'text/csv' },
   )
 
+  it('keeps SprintLab and Jira assignees independently on reimport', async () => {
+    const user = userEvent.setup()
+    renderApp('/data')
+    await user.type(screen.getByLabelText('Assignee name'), 'Jordan')
+    await user.click(screen.getByRole('button', { name: 'Add assignee' }))
+
+    const csv = screen.getByLabelText('Jira CSV file (.csv)')
+    await user.upload(csv, new File(['Summary,Issue key,Assignee\nFix brakes,BIKE-53,Avery'], 'jira.csv'))
+    await user.selectOptions(await screen.findByLabelText('Destination project'), 'p1')
+    await user.click(screen.getByRole('button', { name: 'Import Jira issues' }))
+
+    await user.click(screen.getByRole('link', { name: 'Projects' }))
+    await user.click(screen.getByRole('link', { name: 'Bike calculator' }))
+    await user.click(screen.getByRole('button', { name: 'Edit Fix brakes' }))
+    const assignee = stored().assignees![0]
+    await user.selectOptions(screen.getByLabelText('SprintLab assignee'), assignee.id)
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(screen.getByText('SprintLab assignee: Jordan')).toBeInTheDocument()
+    expect(screen.getByText('Jira assignee: Avery')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Your data' }))
+    await user.upload(screen.getByLabelText('Jira CSV file (.csv)'), new File(
+      ['Summary,Issue key,Assignee\nFix brakes,BIKE-53,Taylor'], 'jira.csv',
+    ))
+    await user.selectOptions(await screen.findByLabelText('Destination project'), 'p1')
+    await user.click(screen.getByRole('button', { name: 'Import Jira issues' }))
+    expect(stored().workItems.find((item) => item.jiraIssueKey === 'BIKE-53')).toMatchObject({
+      assigneeId: assignee.id,
+      jiraAssignee: 'Taylor',
+    })
+  })
+
   it.each([
     ['Title,Key\nFix brakes,BIKE-53', /needs Jira’s Summary and Issue key/],
     ['', /contains no issues/],

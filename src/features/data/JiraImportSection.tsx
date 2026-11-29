@@ -68,6 +68,7 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
         description: importedDescription(issue),
       }, project.id, crypto.randomUUID(), now),
       jiraIssueKey: issue.key,
+      ...(issue.assignee !== undefined && { jiraAssignee: issue.assignee }),
       status: issue.status ?? 'backlog',
     }))
     const updated = plan.updated.map(({ issue, item, status }) => ({
@@ -78,6 +79,7 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
       }, now),
       acceptanceCriteria: item.acceptanceCriteria,
       jiraIssueKey: issue.key,
+      ...(issue.assignee !== undefined && { jiraAssignee: issue.assignee }),
       status,
     }))
     dispatch({ type: 'workItems/imported', added, updated })

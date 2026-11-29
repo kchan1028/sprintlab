@@ -12,9 +12,9 @@
   --primary-hover: light-dark(#0a3c32, #c9f3ea);
   --primary-text: light-dark(#fffdf8, #14110e);
   --danger: light-dark(#9f1d1d, #ffb4a9);
-  --danger-hover: #7a1515;
+  --danger-hover: light-dark(#7a1515, #cc3e34);
   --danger-surface: light-dark(#f8ece8, #3a221c);
-  --danger-button: #9f1d1d;
+  --danger-button: light-dark(#9f1d1d, #d23b32);
   --story-surface: light-dark(#dceee8, #1a3330);
   --story-text: light-dark(#0b3d34, #c9eee6);
   --bug-surface: light-dark(#f6e4dc, #3a241c);

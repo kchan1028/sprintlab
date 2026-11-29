@@ -6,6 +6,7 @@ export interface JiraIssue {
   input: Pick<WorkItemInput, 'title'> & Partial<Pick<WorkItemInput, 'type' | 'description' | 'priority'>>
   fullSummary?: string
   status?: Status
+  assignee?: string | null
 }
 
 type JiraCheck = { ok: true; issues: JiraIssue[] } | { ok: false; message: string }
@@ -58,6 +59,7 @@ export function checkJiraCsv(text: string): JiraCheck {
   const issueType = columns.indexOf('issue type')
   const priority = columns.indexOf('priority')
   const status = columns.indexOf('status')
+  const assignee = columns.indexOf('assignee')
   const seen = new Set<string>()
   const issues: JiraIssue[] = []
   for (const [index, row] of records.entries()) {
@@ -90,6 +92,7 @@ export function checkJiraCsv(text: string): JiraCheck {
     issues.push({
       key: normalizedKey,
       ...(shortenTitle && description < 0 ? { fullSummary } : {}),
+      ...(assignee >= 0 && { assignee: row[assignee].trim() || null }),
       input,
       status: status < 0 ? undefined : statuses.get(row[status].trim().toLowerCase()) ?? 'backlog',
     })
