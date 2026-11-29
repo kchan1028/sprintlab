@@ -1,5 +1,6 @@
 // Source areas this spec covers, read by the agent-pipeline test map:
 // @covers src/index.css
+import { inflateSync } from 'node:zlib'
 import { devices, expect, test, type Locator, type Page } from '@playwright/test'
 
 const WHITE = 'rgb(255, 255, 255)'
@@ -28,6 +29,7 @@ const LIGHT_BORDER = 'rgb(221, 212, 196)'
 const DARK_BORDER = 'rgb(133, 121, 108)'
 const LIGHT_CONTROL_BORDER = 'rgb(141, 130, 114)'
 const DARK_CONTROL_BORDER = 'rgb(181, 166, 149)'
+const DARK_CONTROL_HOVER = 'rgb(72, 65, 57)'
 
 function channel(value: number) {
   const unit = value / 255
@@ -76,6 +78,59 @@ async function selectedLabelFits(select: Locator) {
   expect(room.label).toBe('In Progress')
   // The native menu arrow sits inside the control, past the text and padding.
   expect(room.spare).toBeGreaterThanOrEqual(16)
+}
+
+// Chromium paints the bar on ::-webkit-progress-* and leaves those pseudos' computed styles empty.
+function progressColor(png: Buffer, fractionX: number) {
+  let offset = 8
+  let width = 0
+  let height = 0
+  let channels = 0
+  const chunks: Buffer[] = []
+  while (offset < png.length) {
+    const length = png.readUInt32BE(offset)
+    const type = png.subarray(offset + 4, offset + 8).toString('ascii')
+    const data = png.subarray(offset + 8, offset + 8 + length)
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0)
+      height = data.readUInt32BE(4)
+      channels = data[9] === 6 ? 4 : 3
+    } else if (type === 'IDAT') chunks.push(data)
+    else if (type === 'IEND') break
+    offset += 12 + length
+  }
+  const raw = inflateSync(Buffer.concat(chunks))
+  const stride = width * channels
+  let previous = Buffer.alloc(stride)
+  const y = Math.floor(height / 2)
+  let row = previous
+  for (let line = 0; line <= y; line++) {
+    const start = line * (stride + 1)
+    const filter = raw[start]
+    const scan = raw.subarray(start + 1, start + 1 + stride)
+    row = Buffer.alloc(stride)
+    for (let index = 0; index < stride; index++) {
+      const left = index >= channels ? row[index - channels] : 0
+      const up = previous[index]
+      const upLeft = index >= channels ? previous[index - channels] : 0
+      const sample = scan[index]
+      if (filter === 0) row[index] = sample
+      else if (filter === 1) row[index] = (sample + left) & 255
+      else if (filter === 2) row[index] = (sample + up) & 255
+      else if (filter === 3) row[index] = (sample + Math.floor((left + up) / 2)) & 255
+      else if (filter === 4) {
+        const paeth = left + up - upLeft
+        let predictor = left
+        if (Math.abs(paeth - up) < Math.abs(paeth - predictor)) predictor = up
+        if (Math.abs(paeth - upLeft) < Math.abs(paeth - predictor)) predictor = upLeft
+        row[index] = (sample + predictor) & 255
+      } else throw new Error(`png filter ${filter}`)
+    }
+    previous = row
+  }
+  const x = Math.min(width - 1, Math.max(0, Math.round((width - 1) * fractionX)))
+  const index = x * channels
+  return `rgb(${row[index]}, ${row[index + 1]}, ${row[index + 2]})`
 }
 
 test('primary and danger labels stay readable on hover @smoke', async ({ page }) => {
@@ -234,6 +289,15 @@ test('radios use the theme accent and progress uses a readable fill', async ({ p
     const trackColor = appearance === 'light' ? LIGHT_SUBTLE : DARK_BORDER
     await expect(progress).toHaveCSS('accent-color', fill)
     await expect(progress).toHaveCSS('background-color', trackColor)
+    const ratio = await progress.evaluate((element) => {
+      const max = Number(element.getAttribute('max'))
+      return Number(element.getAttribute('value')) / max
+    })
+    expect(ratio).toBeGreaterThan(0.05)
+    expect(ratio).toBeLessThan(0.95)
+    const painted = await progress.screenshot()
+    expect(progressColor(painted, ratio / 2)).toBe(fill)
+    expect(progressColor(painted, (ratio + 1) / 2)).toBe(trackColor)
     const track = await progress.evaluate((element) => {
       const view = element.ownerDocument.defaultView
       if (!view) throw new Error('missing window')
@@ -268,6 +332,27 @@ test('secondary text and panel borders stay distinct on the dark canvas @smoke',
     expect(contrast(muted, surface)).toBeGreaterThanOrEqual(4.5)
     if (appearance === 'dark') expect(contrast(border, surface)).toBeGreaterThanOrEqual(3)
   }
+})
+
+test('disclosure summaries and board columns keep the dark secondary colors @smoke', async ({ page }) => {
+  await openDemo(page)
+  const summary = page.locator('summary', { hasText: 'Details and sprint' }).first()
+  const column = page.getByRole('region', { name: /^In Progress/ })
+  await summary.hover()
+  for (const appearance of ['light', 'dark'] as const) {
+    await page.getByLabel('Appearance').selectOption(appearance)
+    const hover = appearance === 'light' ? LIGHT_SUBTLE : DARK_CONTROL_HOVER
+    const accent = appearance === 'light' ? LIGHT_PRIMARY : DARK_PRIMARY
+    const subtle = appearance === 'light' ? LIGHT_SUBTLE : DARK_SUBTLE
+    const border = appearance === 'light' ? LIGHT_BORDER : DARK_BORDER
+    await expect(summary).toHaveCSS('background-color', hover)
+    await expect(summary).toHaveCSS('color', accent)
+    expect(contrast(accent, hover)).toBeGreaterThanOrEqual(4.5)
+    await expect(column).toHaveCSS('background-color', subtle)
+    await expect(column).toHaveCSS('border-top-color', border)
+  }
+  await page.mouse.move(0, 0)
+  await expect(summary).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 })
 
 test('an unhovered danger button keeps its resting fill', async ({ page }) => {
