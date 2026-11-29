@@ -4,6 +4,7 @@ import { backupFilename, downloadText } from '../../lib/download'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useAppData } from '../../state/useAppData'
 import { MAX_IMPORT_BYTES, TOO_LARGE_MESSAGE, checkImport, summarize } from './importFile'
+import { JiraImportSection } from './JiraImportSection'
 import { useAddDemo } from './useAddDemo'
 
 type ImportState =
@@ -80,11 +81,9 @@ export function DataPage() {
         The optional story drafter sends only the request and project context you submit.
       </p>
 
-      {status && (
-        <p ref={statusRef} tabIndex={-1} role="status" className="announcement">
-          {status}
-        </p>
-      )}
+      <p ref={statusRef} tabIndex={-1} role="status" className={status ? 'announcement' : 'visually-hidden'}>
+        {status}
+      </p>
 
       <section aria-labelledby="export-heading" className="data-section">
         <h3 id="export-heading">Export</h3>
@@ -153,6 +152,7 @@ export function DataPage() {
         </button>
       </section>
 
+      <JiraImportSection announce={setStatus} />
     </section>
   )
 }

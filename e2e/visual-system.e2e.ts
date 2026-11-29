@@ -3,21 +3,21 @@
 import { devices, expect, test, type Locator, type Page } from '@playwright/test'
 
 const WHITE = 'rgb(255, 255, 255)'
-const INK = 'rgb(17, 24, 32)'
-const LIGHT_TEXT = 'rgb(31, 35, 40)'
-const DARK_TEXT = 'rgb(230, 237, 243)'
-const LIGHT_PRIMARY = 'rgb(9, 105, 218)'
-const LIGHT_PRIMARY_HOVER = 'rgb(5, 80, 174)'
-const DARK_PRIMARY = 'rgb(143, 197, 255)'
-const DARK_PRIMARY_HOVER = 'rgb(197, 228, 255)'
-const DANGER = 'rgb(180, 35, 48)'
-const DANGER_HOVER = 'rgb(142, 27, 38)'
-const LIGHT_SUBTLE = 'rgb(246, 248, 250)'
-const DARK_SUBTLE = 'rgb(26, 36, 48)'
-const LIGHT_SURFACE = 'rgb(255, 255, 255)'
-const DARK_SURFACE = 'rgb(17, 24, 32)'
-const LIGHT_BORDER = 'rgb(140, 149, 159)'
-const DARK_BORDER = 'rgb(122, 139, 159)'
+const LIGHT_TEXT = 'rgb(28, 25, 21)'
+const DARK_TEXT = 'rgb(243, 239, 230)'
+const LIGHT_PRIMARY_TEXT = 'rgb(255, 253, 248)'
+const DARK_PRIMARY_TEXT = 'rgb(20, 17, 14)'
+const LIGHT_PRIMARY = 'rgb(14, 79, 66)'
+const LIGHT_PRIMARY_HOVER = 'rgb(10, 60, 50)'
+const DARK_PRIMARY = 'rgb(158, 224, 210)'
+const DARK_PRIMARY_HOVER = 'rgb(201, 243, 234)'
+const DANGER = 'rgb(159, 29, 29)'
+const DANGER_HOVER = 'rgb(122, 21, 21)'
+const LIGHT_SUBTLE = 'rgb(239, 232, 219)'
+const DARK_SUBTLE = 'rgb(42, 36, 31)'
+const LIGHT_SURFACE = 'rgb(255, 253, 248)'
+const DARK_SURFACE = 'rgb(30, 26, 22)'
+const CONTROL_BORDER = 'rgb(141, 130, 114)'
 
 function channel(value: number) {
   const unit = value / 255
@@ -73,10 +73,10 @@ test('primary and danger labels stay readable on hover @smoke', async ({ page })
   const primary = page.getByRole('button', { name: 'New project' })
   await page.getByLabel('Appearance').selectOption('light')
   await primary.hover()
-  await expectReadable(primary, WHITE, LIGHT_PRIMARY_HOVER)
+  await expectReadable(primary, LIGHT_PRIMARY_TEXT, LIGHT_PRIMARY_HOVER)
   await page.getByLabel('Appearance').selectOption('dark')
   await primary.hover()
-  await expectReadable(primary, INK, DARK_PRIMARY_HOVER)
+  await expectReadable(primary, DARK_PRIMARY_TEXT, DARK_PRIMARY_HOVER)
 
   await page.getByRole('button', { name: 'add a demo project' }).click()
   await page.getByRole('link', { name: 'SprintLab (demo)' }).click()
@@ -101,12 +101,12 @@ test('hover colors stay off when the pointer cannot hover', async ({ browser, ba
     await primary.hover()
     expect(await primary.evaluate((element) => element.matches(':hover'))).toBe(true)
     await expect(primary).toHaveCSS('background-color', LIGHT_PRIMARY)
-    await expect(primary).toHaveCSS('color', WHITE)
+    await expect(primary).toHaveCSS('color', LIGHT_PRIMARY_TEXT)
     await page.getByLabel('Appearance').selectOption('dark')
     await primary.hover()
     expect(await primary.evaluate((element) => element.matches(':hover'))).toBe(true)
     await expect(primary).toHaveCSS('background-color', DARK_PRIMARY)
-    await expect(primary).toHaveCSS('color', INK)
+    await expect(primary).toHaveCSS('color', DARK_PRIMARY_TEXT)
   } finally {
     await context.close()
   }
@@ -169,7 +169,7 @@ test('the import file control uses the field border and button treatment', async
   const file = page.getByLabel('Backup file (.json)')
   for (const appearance of ['light', 'dark'] as const) {
     await page.getByLabel('Appearance').selectOption(appearance)
-    const border = appearance === 'light' ? LIGHT_BORDER : DARK_BORDER
+    const border = CONTROL_BORDER
     const surface = appearance === 'light' ? LIGHT_SURFACE : DARK_SURFACE
     const text = appearance === 'light' ? LIGHT_TEXT : DARK_TEXT
     await expect(file).toHaveCSS('border-top-width', '1px')

@@ -1,9 +1,17 @@
 import { expect, test, type Page } from '@playwright/test'
 
+// Source areas this spec covers, read by the agent-pipeline test map:
+// @covers src/features/data/**
+// @covers src/components/AppearanceSelect.tsx
+// @covers src/index.css
+// @covers config/**
+// @covers index.html
+
 // Browser-platform behaviour that jsdom can't show: theming before scripts run,
 // the native modal <dialog>, forced colors, and the production Content-Security-Policy.
 
-const DARK_TEXT = 'rgb(230, 237, 243)'
+const DARK_TEXT = 'rgb(243, 239, 230)'
+const DARK_CANVAS = 'rgb(20, 17, 14)'
 
 function collectCspViolations(page: Page): string[] {
   const violations: string[] = []
@@ -13,7 +21,7 @@ function collectCspViolations(page: Page): string[] {
   return violations
 }
 
-test('a saved appearance applies before any app script runs', async ({ page }) => {
+test('a saved appearance applies before any app script runs', { tag: '@smoke' }, async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.addInitScript(() => localStorage.setItem('sprintlab:appearance', 'dark'))
   // Block the app bundle: only index.html's inline script can apply the theme.
@@ -22,6 +30,7 @@ test('a saved appearance applies before any app script runs', async ({ page }) =
   await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark')
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
   await expect(page.locator('body')).toHaveCSS('color', DARK_TEXT)
+  await expect(page.locator('body')).toHaveCSS('background-color', DARK_CANVAS)
 })
 
 test('the production build carries a CSP that the app runs under without violations', async ({ page }) => {

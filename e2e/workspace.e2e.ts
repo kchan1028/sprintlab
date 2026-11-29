@@ -2,6 +2,13 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { expect, test } from '@playwright/test'
 
+// Source areas this spec covers, read by the agent-pipeline test map:
+// @covers src/features/sprints/**
+// @covers src/features/workItems/**
+// @covers src/features/*.tsx
+// @covers src/components/**
+// @covers src/index.css
+
 async function openDemo(page: import('@playwright/test').Page) {
   await page.goto('/')
   await page.getByRole('button', { name: 'add a demo project' }).click()
@@ -41,13 +48,16 @@ test('appearance follows system, remembers overrides, and fits narrow screens', 
   await page.emulateMedia({ colorScheme: 'dark' })
   await openDemo(page)
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'light dark')
-  await expect(page.locator('body')).toHaveCSS('color', 'rgb(230, 237, 243)')
+  await expect(page.locator('body')).toHaveCSS('color', 'rgb(243, 239, 230)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(20, 17, 14)')
   await page.getByLabel('Appearance').selectOption('light')
-  await expect(page.locator('body')).toHaveCSS('color', 'rgb(31, 35, 40)')
+  await expect(page.locator('body')).toHaveCSS('color', 'rgb(28, 25, 21)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(243, 239, 230)')
   await page.reload()
   await expect(page.getByLabel('Appearance')).toHaveValue('light')
   await page.getByLabel('Appearance').selectOption('dark')
-  await expect(page.locator('body')).toHaveCSS('color', 'rgb(230, 237, 243)')
+  await expect(page.locator('body')).toHaveCSS('color', 'rgb(243, 239, 230)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(20, 17, 14)')
   for (const width of [1280, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 860 })
     const overflow = await page.evaluate('document.documentElement.scrollWidth > window.innerWidth')

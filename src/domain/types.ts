@@ -21,6 +21,7 @@ export interface WorkItem {
   projectId: string
   type: WorkItemType
   title: string
+  jiraIssueKey?: string
   description: string
   priority: Priority
   acceptanceCriteria: string[]
