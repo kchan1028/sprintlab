@@ -42,7 +42,7 @@ The repository documents SprintLab's use in planning its own development. Local 
 
 ## Brand Commitments
 
-Preserve the SprintLab name and plain, direct product language. No new visual direction or reference brand has been selected. The Awesome Design library is reference material, not an active brand commitment.
+Preserve the SprintLab name and plain, direct product language. The interface uses a warm paper palette in light and dark. The Awesome Design library is reference material, not an active brand commitment.
 
 ## Evidence on Hand
 
