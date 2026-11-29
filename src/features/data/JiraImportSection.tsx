@@ -61,12 +61,14 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
         ...issue.input,
       }, project.id, crypto.randomUUID(), now),
       jiraIssueKey: issue.key,
+      ...(issue.assignee !== undefined && { jiraAssignee: issue.assignee }),
       status: issue.status ?? 'backlog',
     }))
     const updated = plan.updated.map(({ issue, item, status }) => ({
       ...updateWorkItem(item, { ...toWorkItemInput(item), ...issue.input }, now),
       acceptanceCriteria: item.acceptanceCriteria,
       jiraIssueKey: issue.key,
+      ...(issue.assignee !== undefined && { jiraAssignee: issue.assignee }),
       status,
     }))
     dispatch({ type: 'workItems/imported', added, updated })

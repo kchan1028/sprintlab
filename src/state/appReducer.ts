@@ -1,7 +1,8 @@
 import { deleteProject } from '../domain/deletion'
-import type { AppData, Project, Sprint, WorkItem } from '../domain/types'
+import type { AppData, Assignee, Project, Sprint, WorkItem } from '../domain/types'
 
 export type AppAction =
+  | { type: 'assignee/created'; assignee: Assignee }
   | { type: 'project/created'; project: Project }
   | { type: 'project/updated'; project: Project }
   | { type: 'workItem/created'; workItem: WorkItem }
@@ -26,6 +27,8 @@ function replaceById<T extends { id: string }>(list: T[], next: T): T[] {
 
 export function appReducer(state: AppData, action: AppAction): AppData {
   switch (action.type) {
+    case 'assignee/created':
+      return { ...state, assignees: [...(state.assignees ?? []), action.assignee] }
     case 'project/created':
       return { ...state, projects: [...state.projects, action.project] }
     case 'project/updated':
