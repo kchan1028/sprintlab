@@ -114,6 +114,9 @@ export function Board({
                             Edit
                           </button>
                         )}
+                        <button type="button" aria-label={`Export ${item.title} as Markdown`} onClick={() => onExport(item)}>
+                          Export
+                        </button>
                       </div>
                       <details className="item-details">
                         <summary>Details and sprint</summary>
@@ -153,9 +156,6 @@ export function Board({
                             {item.acceptanceCriteria.map((criterion, index) => <li key={index}>{criterion}</li>)}
                           </ul>
                         ) : <p className="field-hint">No acceptance criteria yet.</p>}
-                        <button type="button" className="item-export" onClick={() => onExport(item)}>
-                          Export as Markdown{' '}<span className="visually-hidden">for {item.title}</span>
-                        </button>
                       </details>
                     </li>
                   )
