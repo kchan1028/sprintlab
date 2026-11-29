@@ -8,6 +8,13 @@ import { planJiraImport } from '../../domain/jiraImportPlan'
 
 type Preview = { fileName: string; issues: JiraIssue[] }
 
+function importedDescription(issue: JiraIssue, existingDescription = `Jira issue ${issue.key}`): string {
+  if (issue.input.description !== undefined) return issue.input.description
+  if (!issue.fullSummary) return existingDescription
+  if (`\n\n${existingDescription}\n\n`.includes(`\n\n${issue.fullSummary}\n\n`)) return existingDescription
+  return [existingDescription, issue.fullSummary].filter(Boolean).join('\n\n')
+}
+
 function currentTimestamp(): string {
   return new Date().toISOString()
 }
@@ -57,14 +64,18 @@ export function JiraImportSection({ announce }: { announce: (message: string) =>
     const added = plan.added.map((issue) => ({
       ...createWorkItem({
         ...emptyWorkItemInput(),
-        description: `Jira issue ${issue.key}`,
         ...issue.input,
+        description: importedDescription(issue),
       }, project.id, crypto.randomUUID(), now),
       jiraIssueKey: issue.key,
       status: issue.status ?? 'backlog',
     }))
     const updated = plan.updated.map(({ issue, item, status }) => ({
-      ...updateWorkItem(item, { ...toWorkItemInput(item), ...issue.input }, now),
+      ...updateWorkItem(item, {
+        ...toWorkItemInput(item),
+        ...issue.input,
+        description: importedDescription(issue, item.description),
+      }, now),
       acceptanceCriteria: item.acceptanceCriteria,
       jiraIssueKey: issue.key,
       status,

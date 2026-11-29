@@ -45,9 +45,10 @@ describe('Jira issue exports', () => {
       issues: [
         {
           key: 'ABC-1',
+          ...(!withDescription && { fullSummary }),
           input: {
             title: prefix + '…',
-            description: `Jira issue ABC-1\n\n${fullSummary}${withDescription ? '\n\nOriginal description' : ''}`,
+            ...(withDescription && { description: `Jira issue ABC-1\n\n${fullSummary}\n\nOriginal description` }),
           },
         },
         { key: 'ABC-2', input: { title: otherTitle } },

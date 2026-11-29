@@ -4,6 +4,7 @@ import { emptyWorkItemInput, validateWorkItem, WORK_ITEM_TITLE_MAX, type WorkIte
 export interface JiraIssue {
   key: string
   input: Pick<WorkItemInput, 'title'> & Partial<Pick<WorkItemInput, 'type' | 'description' | 'priority'>>
+  fullSummary?: string
   status?: Status
 }
 
@@ -76,11 +77,11 @@ export function checkJiraCsv(text: string): JiraCheck {
       : fullSummary
     const input: JiraIssue['input'] = { title }
     if (issueType >= 0) input.type = row[issueType].trim().toLowerCase() === 'bug' ? 'bug' : 'story'
-    if (description >= 0 || shortenTitle) {
+    if (description >= 0) {
       input.description = [
         'Jira issue ' + issueKey,
         shortenTitle ? fullSummary : '',
-        description >= 0 ? row[description].trim() : '',
+        row[description].trim(),
       ].filter(Boolean).join('\n\n')
     }
     if (priority >= 0) input.priority = priorities.get(row[priority].trim().toLowerCase()) ?? 'medium'
@@ -88,6 +89,7 @@ export function checkJiraCsv(text: string): JiraCheck {
     if (error) return { ok: false, message: `Check the summary for ${issueKey}. ${error}` }
     issues.push({
       key: normalizedKey,
+      ...(shortenTitle && description < 0 ? { fullSummary } : {}),
       input,
       status: status < 0 ? undefined : statuses.get(row[status].trim().toLowerCase()) ?? 'backlog',
     })
