@@ -210,7 +210,7 @@ export function Board({
                             Edit
                           </button>
                         )}
-                        <button type="button" aria-label={`Export ${item.title} as Markdown`} onClick={() => onExport(item)}>
+                        <button type="button" aria-label={`Export ${item.title} as PDF`} onClick={() => onExport(item)}>
                           Export
                         </button>
                       </div>

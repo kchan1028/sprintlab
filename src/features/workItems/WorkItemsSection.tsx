@@ -9,7 +9,7 @@ import {
   type SprintFilter,
 } from '../../domain/planning'
 import { SPRINT_STATE_LABELS, sortSprints } from '../../domain/sprint'
-import { storyAssigneeName, storyExportFilename, storyToMarkdown } from '../../domain/storyExport'
+import { storyAssigneeName, storyDocument, storyExportFilename } from '../../domain/storyExport'
 import type { Project, Status, WorkItem } from '../../domain/types'
 import {
   createWorkItem,
@@ -19,7 +19,8 @@ import {
   updateWorkItem,
   type WorkItemInput,
 } from '../../domain/workItem'
-import { downloadText } from '../../lib/download'
+import { downloadBlob } from '../../lib/download'
+import { storyPdfBlob, unprintableCharacters } from '../../lib/storyPdf'
 import { useFocusReturn } from '../../lib/useFocusReturn'
 import { useAppData } from '../../state/useAppData'
 import { Board } from './Board'
@@ -36,9 +37,13 @@ export function WorkItemsSection({ project }: { project: Project }) {
   const assignees = data.assignees ?? []
   const [editing, setEditing] = useState<Editing>({ mode: 'none' })
   const [assignError, setAssignError] = useState<string | null>(null)
+  const [exportStatus, setExportStatus] = useState('')
+  const [exportError, setExportError] = useState<string | null>(null)
   const [moveFeedback, setMoveFeedback] = useState<{ itemId: string; title: string; message: string } | null>(null)
   const pendingFocus = useRef<string | null>(null)
   const filterRef = useRef<HTMLSelectElement>(null)
+  /** One export at a time, so every downloaded PDF reports its own result and warnings. */
+  const exporting = useRef(false)
   const [searchParams, setSearchParams] = useSearchParams()
   const { returnTo, focusTarget } = useFocusReturn()
 
@@ -104,11 +109,32 @@ export function WorkItemsSection({ project }: { project: Project }) {
     dispatch({ type: 'workItem/updated', workItem: moved })
   }
 
-  function handleExport(item: WorkItem) {
+  async function handleExport(item: WorkItem) {
     const assigneeName = storyAssigneeName(item, assignees)
     const sprintName = sprints.find((s) => s.id === item.sprintId)?.name ?? null
-    const markdown = storyToMarkdown(item, { assigneeName, projectName: project.name, sprintName })
-    downloadText(storyExportFilename(item, assigneeName), markdown, 'text/markdown')
+    const story = storyDocument(item, { assigneeName, projectName: project.name, sprintName })
+    const filename = storyExportFilename(item, assigneeName)
+    if (exporting.current) return
+    exporting.current = true
+    setExportError(null)
+    setExportStatus(`Preparing the PDF for “${item.title}”…`)
+    let blob: Blob
+    try {
+      blob = await storyPdfBlob(story)
+    } catch {
+      setExportStatus('')
+      setExportError(`Couldn’t create the PDF for “${item.title}”. Check your connection and try again.`)
+      return
+    } finally {
+      exporting.current = false
+    }
+    downloadBlob(filename, blob)
+    const missing = unprintableCharacters(story)
+    setExportStatus(
+      missing.length
+        ? `Exported ${filename}. The PDF font can’t show ${missing.slice(0, 8).join(' ')}${missing.length > 8 ? ' and others' : ''}, so they appear blank.`
+        : `Exported ${filename}.`,
+    )
   }
 
   function handleAssign(item: WorkItem, sprintId: string | null) {
@@ -197,6 +223,16 @@ export function WorkItemsSection({ project }: { project: Project }) {
       <p id="sprint-filter-help" className="visually-hidden">
         Status tracks progress. Sprint groups planned work. No sprint means product backlog.
       </p>
+      {exportStatus && (
+        <p role="status" className="field-hint">
+          {exportStatus}
+        </p>
+      )}
+      {exportError && (
+        <p role="alert" className="field-error">
+          {exportError}
+        </p>
+      )}
       {assignError && (
         <p role="alert" className="field-error">
           {assignError}

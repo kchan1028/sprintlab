@@ -182,7 +182,7 @@ test('an active sprint card opens its reading view from the title', { tag: '@smo
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await expect(reading).toBeHidden()
   await expect(toggle.locator('span')).toHaveCSS('-webkit-line-clamp', '3')
-  await expect(card.getByRole('button', { name: 'Export Accessibility pass as Markdown' })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Export Accessibility pass as PDF' })).toBeVisible()
 
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')

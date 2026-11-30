@@ -5,7 +5,14 @@ import { createProject } from '../../domain/project'
 import type { Status, WorkItem } from '../../domain/types'
 import { createWorkItem, emptyWorkItemInput } from '../../domain/workItem'
 import { emptyData, loadData, saveData } from '../../repository/storage'
+import { storyPdfBlob } from '../../lib/storyPdf'
 import { renderApp } from '../../test/renderApp'
+
+// pdfmake itself is covered by src/lib/storyPdf.test.ts; here only the card wiring matters.
+vi.mock('../../lib/storyPdf', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/storyPdf')>()),
+  storyPdfBlob: vi.fn(async () => new Blob(['%PDF-1.3'], { type: 'application/pdf' })),
+}))
 
 const project = createProject({ name: 'Bike calculator', description: '' }, 'p1', 'T0')
 
@@ -139,8 +146,8 @@ describe('Board', () => {
 })
 
 describe('Story export', () => {
-  it('downloads a story as Markdown named sprintlab-assignee-ticket-title', async () => {
-    const user = userEvent.setup()
+  beforeEach(() => {
+    vi.mocked(storyPdfBlob).mockClear()
     saveData({
       ...emptyData(),
       projects: [project],
@@ -149,23 +156,50 @@ describe('Story export', () => {
     })
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  })
+
+  it('downloads the story as a PDF named assignee-ticket-title', async () => {
+    const user = userEvent.setup()
     const names: string[] = []
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       names.push(this.download)
     })
     renderApp('/projects/p1?sprint=all')
-    const exportButton = screen.getByRole('button', { name: 'Export Fix login as Markdown' })
+    const exportButton = screen.getByRole('button', { name: 'Export Fix login as PDF' })
     // Visible on the card, not hidden inside the Details disclosure.
     expect(exportButton.closest('details')).toBeNull()
     expect(exportButton).toHaveTextContent('Export')
     await user.click(exportButton)
-    expect(names).toEqual(['sprintlab-alex-kim-proj-12-fix-login.md'])
-    const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob
-    expect(blob.type).toBe('text/markdown')
-    const markdown = await blob.text()
-    expect(markdown).toMatch(/^# Fix login\n/)
-    expect(markdown).toContain('- Project: Bike calculator')
-    expect(markdown).toContain('- Assignee: Alex Kim')
-    expect(markdown).toContain('- [ ] Session survives reload')
+    expect(await screen.findByText('Exported alex-kim-proj-12-fix-login.pdf.')).toHaveAttribute('role', 'status')
+    expect(names).toEqual(['alex-kim-proj-12-fix-login.pdf'])
+    expect(vi.mocked(storyPdfBlob).mock.calls[0][0]).toMatchObject({
+      heading: '[PROJ-12] Fix login',
+      criteria: ['Session survives reload'],
+    })
+    expect((vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob).type).toBe('application/pdf')
+  })
+
+  it('ignores another export while a PDF is being prepared, so each result is reported', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    let finishFirst: (blob: Blob) => void = () => {}
+    vi.mocked(storyPdfBlob).mockImplementationOnce(() => new Promise<Blob>((resolve) => (finishFirst = resolve)))
+    renderApp('/projects/p1?sprint=all')
+    const exportButton = screen.getByRole('button', { name: 'Export Fix login as PDF' })
+    await user.click(exportButton)
+    await user.click(exportButton)
+    expect(storyPdfBlob).toHaveBeenCalledTimes(1)
+    finishFirst(new Blob(['%PDF-1.3'], { type: 'application/pdf' }))
+    expect(await screen.findByText('Exported alex-kim-proj-12-fix-login.pdf.')).toBeInTheDocument()
+    await user.click(exportButton)
+    expect(storyPdfBlob).toHaveBeenCalledTimes(2)
+  })
+
+  it('says so when the PDF cannot be created', async () => {
+    const user = userEvent.setup()
+    vi.mocked(storyPdfBlob).mockRejectedValueOnce(new Error('chunk failed'))
+    renderApp('/projects/p1?sprint=all')
+    await user.click(screen.getByRole('button', { name: 'Export Fix login as PDF' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t create the PDF for “Fix login”.')
   })
 })

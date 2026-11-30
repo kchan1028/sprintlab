@@ -9,9 +9,6 @@ const MAX_ASSIGNEE_BYTES = 40
 const MAX_TICKET_BYTES = 24
 const MAX_TITLE_BYTES = 80
 
-/** CommonMark line endings: CRLF, a bare CR or LF. */
-const LINE_BREAK = /\r\n|\r|\n/
-
 /**
  * Lowercase letters (any script, accents removed), digits and single dashes,
  * e.g. "Café: Fix login!" -> "cafe-fix-login", "李雷" -> "李雷".
@@ -51,83 +48,57 @@ export function storyAssigneeName(item: WorkItem, assignees: Pick<Assignee, 'id'
   return local ?? item.jiraAssignee ?? 'Unassigned'
 }
 
-/** sprintlab-<assignee>-<ticket>-<title>.md, e.g. sprintlab-alex-kim-proj-12-fix-login.md */
+/** <assignee>-<ticket>-<title>.pdf, e.g. alex-kim-proj-12-fix-login.pdf */
 export function storyExportFilename(item: WorkItem, assigneeName: string): string {
   const assignee = slugify(assigneeName, MAX_ASSIGNEE_BYTES) || 'unassigned'
   const ticket = slugify(storyTicket(item), MAX_TICKET_BYTES)
   const title = slugify(item.title, MAX_TITLE_BYTES) || item.type
-  return `sprintlab-${assignee}-${ticket}-${title}.md`
+  return `${assignee}-${ticket}-${title}.pdf`
 }
 
-/** One line of user text: line breaks become spaces and "<" is escaped, so it can't start HTML or a comment. */
-function inlineText(text: string): string {
-  return text.replace(/\s*(?:\r\n|\r|\n)\s*/g, ' ').replaceAll('<', '&lt;')
+/** "2026-11-01T09:30:00.000Z" -> "1 Nov 2026", in the viewer's time zone like Jira (tests pass one). */
+export function formatStoryDate(timestamp: string, timeZone?: string): string {
+  const date = new Date(timestamp)
+  if (Number.isNaN(date.getTime())) return timestamp
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone })
 }
 
-/**
- * User text as Markdown that can't swallow the sections after it (pasted Jira text often breaks
- * these rules). Outside code, "<" is escaped so no HTML or comment can hide later content. A code
- * fence left open is closed, as CommonMark requires, with the same character and at least the
- * opening length; `indent` places that closing fence inside a list item.
- */
-function containedMarkdown(text: string, indent = ''): string {
-  let open: string | null = null
-  const lines = text.split(LINE_BREAK).map((line) => {
-    const marker = fenceMarker(line.slice(indent.length))
-    if (open === null) {
-      if (marker) open = marker
-      else return line.replaceAll('<', '&lt;')
-    } else if (marker && marker[0] === open[0] && marker.length >= open.length && line.trim() === marker) {
-      open = null
-    }
-    return line
-  })
-  if (open !== null) lines.push(indent + open)
-  return lines.join('\n')
-}
-
-/** The fence run that opens or closes a code block, e.g. "````"; a backtick fence can't have a backtick after it. */
-function fenceMarker(line: string): string | undefined {
-  const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
-  if (!match || (match[1][0] === '`' && match[2].includes('`'))) return undefined
-  return match[1]
-}
-
-/** One checklist entry. Continuation lines are indented so they stay inside the item's checkbox. */
-function checklistItem(criterion: string): string {
-  const [first, ...rest] = criterion.trim().split(LINE_BREAK)
-  return containedMarkdown([`- [ ] ${first}`, ...rest.map((line) => (line.trim() ? `  ${line}` : ''))].join('\n'), '  ')
+/** Everything the exported PDF shows, laid out like a Jira issue export. Rendering lives in src/lib/storyPdf.ts. */
+export interface StoryDocument {
+  /** "[PROJ-12] Fix login" */
+  heading: string
+  /** "Created: 1 Nov 2026  Updated: 3 Nov 2026" */
+  dates: string
+  /** Label and value rows for the details table, in Jira's order. */
+  details: [label: string, value: string][]
+  description: string
+  criteria: string[]
+  comments: string[]
 }
 
 interface StoryContext {
   assigneeName: string
   projectName: string
   sprintName: string | null
+  /** Defaults to the viewer's time zone. */
+  timeZone?: string
 }
 
-/** A readable Markdown copy of one story, for pasting into a ticket, doc or PR. */
-export function storyToMarkdown(item: WorkItem, { assigneeName, projectName, sprintName }: StoryContext): string {
-  const criteria = item.acceptanceCriteria.length
-    ? item.acceptanceCriteria.map(checklistItem)
-    : ['No acceptance criteria yet.']
-  return [
-    `# ${inlineText(item.title)}`,
-    '',
-    `- Ticket: ${inlineText(storyTicket(item))}`,
-    `- Project: ${inlineText(projectName)}`,
-    `- Type: ${TYPE_LABELS[item.type]}`,
-    `- Status: ${STATUS_LABELS[item.status]}`,
-    `- Priority: ${PRIORITY_LABELS[item.priority]}`,
-    `- Assignee: ${inlineText(assigneeName)}`,
-    `- Sprint: ${sprintName === null ? 'No sprint' : inlineText(sprintName)}`,
-    '',
-    '## Description',
-    '',
-    containedMarkdown(item.description.trim()) || 'No description.',
-    '',
-    '## Acceptance criteria',
-    '',
-    ...criteria,
-    '',
-  ].join('\n')
+export function storyDocument(item: WorkItem, { assigneeName, projectName, sprintName, timeZone }: StoryContext): StoryDocument {
+  return {
+    heading: `[${storyTicket(item)}] ${item.title.replace(/\s*(?:\r\n|\r|\n)\s*/g, ' ')}`,
+    dates: `Created: ${formatStoryDate(item.createdAt, timeZone)}  Updated: ${formatStoryDate(item.updatedAt, timeZone)}`,
+    details: [
+      ['Type', TYPE_LABELS[item.type]],
+      ['Status', STATUS_LABELS[item.status]],
+      ['Priority', PRIORITY_LABELS[item.priority]],
+      ['Assignee', assigneeName],
+      ['Sprint', sprintName ?? 'None'],
+      ['Project', projectName],
+    ],
+    description: item.description.trim() || 'No description.',
+    // Copies, so nothing that consumes the document can change the stored story through it.
+    criteria: [...item.acceptanceCriteria],
+    comments: [...(item.jiraComments ?? [])],
+  }
 }
