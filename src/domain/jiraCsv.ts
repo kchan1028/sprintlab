@@ -10,6 +10,8 @@ export interface JiraIssue {
   status?: Status
   /** The CSV's status when neither its name nor its Status Category is known, so it became Backlog. */
   unmappedStatus?: string
+  /** A known status name that disagrees with its Status Category; the category decided the column. */
+  statusConflict?: { name: string; category: string }
   assignee?: string | null
 }
 
@@ -58,12 +60,15 @@ const columnsInCategory: Record<Status, Status> = {
  * a known name only refines it within the same category (Code Review within In Progress). Without
  * a category the name decides, and an unknown name with no category becomes Backlog, flagged.
  */
-export function jiraStatus(name: string, category = ''): { status: Status; known: boolean } {
+export function jiraStatus(name: string, category = ''): { status: Status; known: boolean; conflict: boolean } {
   const byName = statuses.get(name.trim().toLowerCase())
   const byCategory = statusCategories.get(category.trim().toLowerCase())
-  if (byCategory) return { status: byName && columnsInCategory[byName] === byCategory ? byName : byCategory, known: true }
-  if (byName) return { status: byName, known: true }
-  return { status: 'backlog', known: !name.trim() }
+  if (byCategory) {
+    const agrees = byName !== undefined && columnsInCategory[byName] === byCategory
+    return { status: agrees ? byName : byCategory, known: true, conflict: byName !== undefined && !agrees }
+  }
+  if (byName) return { status: byName, known: true, conflict: false }
+  return { status: 'backlog', known: !name.trim(), conflict: false }
 }
 
 /** Jira writes each comment as `created;author;body`. The body may contain semicolons. */
@@ -161,6 +166,7 @@ export function checkJiraCsv(text: string): JiraCheck {
       input,
       status: mapped?.status,
       ...(mapped && !mapped.known && { unmappedStatus: row[status].trim() }),
+      ...(mapped?.conflict && { statusConflict: { name: row[status].trim(), category: row[statusCategory].trim() } }),
     })
   }
   return { ok: true, issues }

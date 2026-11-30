@@ -242,16 +242,18 @@ describe('Jira CSV import', () => {
         'Review it,BIKE-61,Code Review,In Progress\n' +
         'Custom flow,BIKE-62,Waiting on vendor,In Progress\n' +
         'Fresh,BIKE-63,To Do,To Do\n' +
-        'Odd one,BIKE-64,Mystery,\n',
+        'Odd one,BIKE-64,Mystery,\n' +
+        'Odd flow,BIKE-65,In Review,To Do\n',
       ], 'statuses.csv', { type: 'text/csv' }),
     )
     expect(await screen.findByText(/doesn’t recognise the Jira status “Mystery”, so those issues will be imported to Backlog/)).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Statuses placed by Jira’s Status Category' })).toHaveTextContent('“In Review” is in Jira’s To Do category, so it will be imported to Backlog.')
     await user.selectOptions(screen.getByLabelText('Destination project'), 'p2')
     await user.click(screen.getByRole('button', { name: 'Import Jira issues' }))
     const imported = Object.fromEntries(
       (stored() as typeof current).workItems.filter((item) => item.projectId === 'p2').map((item) => [item.title, item.status]),
     )
-    expect(imported).toMatchObject({ 'Review it': 'review', 'Custom flow': 'in_progress', Fresh: 'backlog', 'Odd one': 'backlog' })
+    expect(imported).toMatchObject({ 'Review it': 'review', 'Custom flow': 'in_progress', Fresh: 'backlog', 'Odd one': 'backlog', 'Odd flow': 'backlog' })
   })
 
   it('previews and appends items only to the selected project after confirmation', async () => {

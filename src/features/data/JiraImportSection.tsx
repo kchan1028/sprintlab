@@ -1,6 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router'
-import { createWorkItem, emptyWorkItemInput, toWorkItemInput, updateWorkItem } from '../../domain/workItem'
+import { STATUS_LABELS, createWorkItem, emptyWorkItemInput, toWorkItemInput, updateWorkItem } from '../../domain/workItem'
 import { useAppData } from '../../state/useAppData'
 import { MAX_IMPORT_BYTES, MAX_IMPORT_SIZE_LABEL } from './importFile'
 import { checkJiraCsv, jiraImportDescription, type JiraIssue } from '../../domain/jiraCsv'
@@ -28,6 +28,7 @@ export function JiraImportSection({ announce, confirmation }: {
 
   const plan = preview && project ? planJiraImport(preview.issues, data.workItems, project.id, data.sprints) : null
   const unmapped = preview ? unmappedStatuses(preview.issues) : []
+  const conflicts = preview ? statusConflicts(preview.issues) : []
 
   async function readFile(event: ChangeEvent<HTMLInputElement>) {
     const read = ++latestRead.current
@@ -137,6 +138,15 @@ export function JiraImportSection({ announce, confirmation }: {
               Export with “All fields” so the Status Category column is included and they land in the right column.
             </p>
           )}
+          {conflicts.length > 0 && (
+            <ul className="field-hint" aria-label="Statuses placed by Jira’s Status Category">
+              {conflicts.map(({ name, category, column }) => (
+                <li key={`${name}|${category}`}>
+                  “{name}” is in Jira’s {category} category, so it will be imported to {column}.
+                </li>
+              ))}
+            </ul>
+          )}
           {plan && (
             <div aria-live="polite">
               {plan.ambiguousKeys.length > 0 ? (
@@ -163,6 +173,17 @@ export function JiraImportSection({ announce, confirmation }: {
       )}
     </section>
   )
+}
+
+/** Distinct name and category pairs where Jira's Status Category overrode the status name. */
+function statusConflicts(issues: JiraIssue[]): { name: string; category: string; column: string }[] {
+  const seen = new Map<string, { name: string; category: string; column: string }>()
+  for (const issue of issues) {
+    if (!issue.statusConflict || !issue.status) continue
+    const { name, category } = issue.statusConflict
+    seen.set(`${name}|${category}`, { name, category, column: STATUS_LABELS[issue.status] })
+  }
+  return [...seen.values()]
 }
 
 /** Distinct Jira statuses that had no SprintLab match, in file order. */
