@@ -98,8 +98,14 @@ describe('Jira issue exports', () => {
     const withId = checkJiraCsv('Summary,Issue key,Custom field (Acceptance Criteria) [customfield_10034]\nFix brakes,BIKE-1,Stops safely\n')
     expect(withId).toMatchObject({ ok: true, issues: [{ acceptanceCriteria: ['Stops safely'] }] })
     const absent = checkJiraCsv('Summary,Issue key\nFix brakes,BIKE-1\n')
+    expect(absent.ok).toBe(true)
     if (!absent.ok) return
     expect(absent.issues[0].acceptanceCriteria).toBeUndefined()
+    const boxes = checkJiraCsv(
+      'Summary,Issue key,Acceptance Criteria\n' +
+      'Fix brakes,BIKE-1,"- [ ]\n- [x]\n* Real criterion"\n',
+    )
+    expect(boxes).toMatchObject({ ok: true, issues: [{ acceptanceCriteria: ['Real criterion'] }] })
     const separate = checkJiraCsv(
       'Summary,Issue key,Custom field (Acceptance Criteria),Custom field (Acceptance Criteria)\n' +
       'Fix brakes,BIKE-1,* Stops safely,Keeps the notes\n',

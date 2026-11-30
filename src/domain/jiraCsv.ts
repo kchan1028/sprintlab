@@ -43,7 +43,7 @@ const jiraCommentTime = /^\d{1,4}[/.-][A-Za-z0-9]{1,9}[/.-]\d{1,4}(?:[ T]\d{1,2}
 /** `Acceptance Criteria` or Jira’s `Custom field (Acceptance Criteria)`, with an optional field id. */
 const jiraCriteriaColumn = /^acceptance criteria$|^custom field \(acceptance criteria\)(?:\s*\[[^\]]+\])?$/
 
-const jiraCriterionMarker = /^(?:[*#]+|[-+•]|\d{1,3}[.)])\s+(?:(?:\[[ xX]\])\s+)?(.*)$/
+const jiraCriterionMarker = /^(?:[*#]+|[-+•]|\d{1,3}[.)])\s+(?:(?:\[[ xX]\])\s*)?(.*)$/
 
 /** One criterion per line. Jira list markers (`*`, `#`, nested runs) and checklist boxes are labels, not part of the criterion. */
 function jiraAcceptanceCriteria(cells: readonly string[]): string[] {
