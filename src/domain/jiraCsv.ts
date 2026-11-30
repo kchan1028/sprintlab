@@ -89,14 +89,22 @@ function jiraAcceptanceCriteria(cells: readonly string[]): string[] {
   return cells.flatMap(criteriaInCell)
 }
 
+type CriterionLine =
+  | { boundary: true }
+  | { boundary: false; item: boolean; indent: boolean; text: string }
+
 function criteriaInCell(cell: string): string[] {
-  const parsed = cell.split(/\r\n|\n|\r/).flatMap((line) => {
-    if (!line.trim()) return [{ boundary: true as const }]
+  const parsed: CriterionLine[] = []
+  for (const line of cell.split(/\r\n|\n|\r/)) {
+    if (!line.trim()) {
+      parsed.push({ boundary: true })
+      continue
+    }
     const match = jiraCriterionMarker.exec(line.trim())
     const text = (match ? match[1] : line.trim()).trim()
-    if (!text) return []
-    return [{ boundary: false as const, item: match !== null, indent: /^\s/.test(line), text }]
-  })
+    if (!text) continue
+    parsed.push({ boundary: false, item: match !== null, indent: /^\s/.test(line), text })
+  }
   if (!parsed.some((line) => !line.boundary && line.item)) {
     return parsed.flatMap((line) => line.boundary ? [] : [line.text])
   }
