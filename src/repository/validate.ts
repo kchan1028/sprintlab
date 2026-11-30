@@ -1,4 +1,5 @@
-import type { AppData, Project, Sprint, WorkItem } from '../domain/types'
+import type { AppData, CustomStatusId, Project, Sprint, WorkItem } from '../domain/types'
+import { STATUSES, STATUS_LABELS } from '../domain/workItem'
 
 /**
  * Structural checks for stored records. They catch hand-edited or damaged data
@@ -12,8 +13,27 @@ const isStr = (v: unknown): v is string => typeof v === 'string'
 const oneOf = <T extends string>(v: unknown, options: readonly T[]): v is T =>
   isStr(v) && (options as readonly string[]).includes(v)
 
+const isCustomStatusId = (v: unknown): v is CustomStatusId => isStr(v) && /^custom:[1-9]\d*$/.test(v)
+
+function validCustomStatuses(value: unknown): boolean {
+  if (!Array.isArray(value)) return false
+  const ids = new Set<string>()
+  const names = new Set(Object.values(STATUS_LABELS).map((name) => name.toLowerCase()))
+  return value.every((entry: unknown) => {
+    if (!isObj(entry) || !isCustomStatusId(entry.id) ||
+        !isStr(entry.name) || !entry.name.trim() || entry.name !== entry.name.trim() ||
+        !oneOf(entry.category, STATUSES)) return false
+    const name = entry.name.toLowerCase()
+    if (ids.has(entry.id) || names.has(name)) return false
+    ids.add(entry.id)
+    names.add(name)
+    return true
+  })
+}
+
 export function isProject(v: unknown): v is Project {
-  return isObj(v) && isStr(v.id) && isStr(v.name) && isStr(v.description) && isStr(v.createdAt) && isStr(v.updatedAt)
+  return isObj(v) && isStr(v.id) && isStr(v.name) && isStr(v.description) && isStr(v.createdAt) && isStr(v.updatedAt) &&
+    (v.customStatuses === undefined || validCustomStatuses(v.customStatuses))
 }
 
 export function isWorkItem(v: unknown): v is WorkItem {
@@ -31,7 +51,7 @@ export function isWorkItem(v: unknown): v is WorkItem {
     oneOf(v.priority, ['low', 'medium', 'high', 'critical']) &&
     Array.isArray(v.acceptanceCriteria) &&
     v.acceptanceCriteria.every(isStr) &&
-    oneOf(v.status, ['backlog', 'ready', 'in_progress', 'review', 'done']) &&
+    (oneOf(v.status, STATUSES) || isCustomStatusId(v.status)) &&
     (v.sprintId === null || isStr(v.sprintId)) &&
     isStr(v.createdAt) &&
     isStr(v.updatedAt)
@@ -63,7 +83,9 @@ export function hasValidRecords(data: AppData): boolean {
       isObj(entry) && isStr(entry.id) && entry.id.trim() && isStr(entry.name) && entry.name.trim(),
     )
   )
-  return validAssignees && data.projects.every(isProject) && data.workItems.every(isWorkItem) && data.sprints.every(isSprint)
+  if (!validAssignees || !data.projects.every(isProject) || !data.workItems.every(isWorkItem) || !data.sprints.every(isSprint)) return false
+  const allowed = new Map(data.projects.map((project) => [project.id, new Set(project.customStatuses?.map(({ id }) => id))]))
+  return data.workItems.every((item) => !isCustomStatusId(item.status) || allowed.get(item.projectId)?.has(item.status) === true)
 }
 
 /**

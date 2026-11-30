@@ -232,7 +232,7 @@ describe('Jira CSV import', () => {
     expect(stored()).toEqual(current)
   })
 
-  it('imports each Jira status to the matching column and names any it could not place', async () => {
+  it('creates and reuses project columns for Jira statuses with no matching name', async () => {
     const user = userEvent.setup()
     renderApp('/data')
     await user.upload(
@@ -243,17 +243,42 @@ describe('Jira CSV import', () => {
         'Custom flow,BIKE-62,Waiting on vendor,In Progress\n' +
         'Fresh,BIKE-63,To Do,To Do\n' +
         'Odd one,BIKE-64,Mystery,\n' +
+        'Approved invoice,BIKE-66,Reconciled,Done\n' +
         'Odd flow,BIKE-65,In Review,To Do\n',
       ], 'statuses.csv', { type: 'text/csv' }),
     )
-    expect(await screen.findByText(/doesn’t recognise the Jira status “Mystery”, so those issues will be imported to Backlog/)).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'Statuses placed by Jira’s Status Category' })).toHaveTextContent('“In Review” is in Jira’s To Do category, so it will be imported to Backlog.')
+    await screen.findByText(/6 issues ready to import/)
     await user.selectOptions(screen.getByLabelText('Destination project'), 'p2')
+    expect(screen.getByText(/This import will add statuses to/)).toHaveTextContent('Code Review, Waiting on vendor, To Do, Mystery, Reconciled, In Review')
     await user.click(screen.getByRole('button', { name: 'Import Jira issues' }))
-    const imported = Object.fromEntries(
-      (stored() as typeof current).workItems.filter((item) => item.projectId === 'p2').map((item) => [item.title, item.status]),
-    )
-    expect(imported).toMatchObject({ 'Review it': 'review', 'Custom flow': 'in_progress', Fresh: 'backlog', 'Odd one': 'backlog', 'Odd flow': 'backlog' })
+    const imported = stored()
+    const statuses = imported.projects.find((project) => project.id === 'p2')?.customStatuses
+    expect(statuses?.map(({ name, category }) => [name, category])).toEqual([
+      ['Code Review', 'review'], ['Waiting on vendor', 'in_progress'], ['To Do', 'backlog'],
+      ['Mystery', 'backlog'], ['Reconciled', 'done'], ['In Review', 'backlog'],
+    ])
+    expect(imported.workItems.filter((item) => item.projectId === 'p2' && item.jiraIssueKey).map(({ status }) => status))
+      .toEqual(statuses?.map(({ id }) => id))
+    expect(imported.projects.find((project) => project.id === 'p1')?.customStatuses).toBeUndefined()
+
+    await user.upload(screen.getByLabelText('Jira CSV file (.csv)'), new File([
+      'Summary,Issue key,Status\nNew title,BIKE-62,  waiting on Vendor  \n',
+    ], 'again.csv', { type: 'text/csv' }))
+    await screen.findByText(/1 issue ready to import/)
+    expect(screen.queryByText(/This import will add/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Import Jira issues' }))
+    expect(stored().workItems).toContainEqual(expect.objectContaining({
+      jiraIssueKey: 'BIKE-62', status: statuses?.[1].id, title: 'New title',
+    }))
+    expect(stored().projects.find((project) => project.id === 'p2')?.customStatuses).toEqual(statuses)
+
+    await user.click(screen.getByRole('link', { name: 'Projects' }))
+    expect(screen.getByRole('progressbar', { name: 'Project work for Keep me' })).toHaveValue(1)
+    await user.click(screen.getByRole('link', { name: 'Keep me' }))
+    const column = screen.getByRole('region', { name: /Waiting on vendor/ })
+    expect(within(column).getByRole('heading', { name: 'New title' })).toBeInTheDocument()
+    await user.selectOptions(within(column).getByRole('combobox', { name: 'Status of New title' }), 'done')
+    expect(stored().workItems.find((item) => item.jiraIssueKey === 'BIKE-62')?.status).toBe('done')
   })
 
   it('previews and appends items only to the selected project after confirmation', async () => {
@@ -315,7 +340,7 @@ describe('Jira CSV import', () => {
     renderApp('/data')
     await user.upload(
       screen.getByLabelText('Jira CSV file (.csv)'),
-      new File(['Summary,Issue key,Status,Status Category\nFix brakes,BIKE-53,In Review,To Do'], 'issues.csv', { type: 'text/csv' }),
+      new File(['Summary,Issue key,Status,Status Category\nFix brakes,BIKE-53,Review,To Do'], 'issues.csv', { type: 'text/csv' }),
     )
     const notices = () => screen.queryByRole('list', { name: 'Statuses placed by Jira’s Status Category' })
     expect(await screen.findByRole('list', { name: 'Statuses placed by Jira’s Status Category' })).toBeInTheDocument()

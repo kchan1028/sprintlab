@@ -1,5 +1,5 @@
 import { deleteProject } from '../domain/deletion'
-import type { AppData, Assignee, Project, Sprint, WorkItem } from '../domain/types'
+import type { AppData, Assignee, CustomStatus, Project, Sprint, WorkItem } from '../domain/types'
 
 export type AppAction =
   | { type: 'assignee/created'; assignee: Assignee }
@@ -9,7 +9,7 @@ export type AppAction =
   | { type: 'workItem/updated'; workItem: WorkItem }
   /** Adds several work items in one save, e.g. accepted AI drafts. */
   | { type: 'workItems/added'; workItems: WorkItem[] }
-  | { type: 'workItems/imported'; added: WorkItem[]; updated: WorkItem[] }
+  | { type: 'workItems/imported'; projectId: string; newStatuses: CustomStatus[]; added: WorkItem[]; updated: WorkItem[] }
   | { type: 'sprint/created'; sprint: Sprint }
   | { type: 'sprint/updated'; sprint: Sprint }
   /** Removes a project with its work items and sprints. */
@@ -54,6 +54,11 @@ export function appReducer(state: AppData, action: AppAction): AppData {
       const updated = new Map(action.updated.map((item) => [item.id, item]))
       return {
         ...state,
+        projects: action.newStatuses.length === 0 ? state.projects : state.projects.map((project) =>
+          project.id === action.projectId
+            ? { ...project, customStatuses: [...(project.customStatuses ?? []), ...action.newStatuses] }
+            : project,
+        ),
         workItems: [...state.workItems.map((item) => updated.get(item.id) ?? item), ...action.added],
       }
     }

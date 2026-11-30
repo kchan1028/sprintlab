@@ -15,10 +15,10 @@ describe('planJiraImport', () => {
   it('matches legacy keys without regard to case and only in the selected project', () => {
     const other = { ...item, id: 'w2', projectId: 'p2', jiraIssueKey: issue.key }
     expect(planJiraImport([issue], [item, other], 'p1', [])).toEqual({
-      added: [], updated: [{ issue, item, status: item.status }], ambiguousKeys: [],
+      added: [], updated: [{ issue, item, status: item.status }], ambiguousKeys: [], newStatuses: [],
     })
     expect(planJiraImport([issue], [other], 'p1', [])).toEqual({
-      added: [issue], updated: [], ambiguousKeys: [],
+      added: [{ ...issue, importedStatus: 'backlog' }], updated: [], ambiguousKeys: [], newStatuses: [],
     })
   })
 
@@ -39,10 +39,10 @@ describe('planJiraImport', () => {
   it('prefers stored keys over editable descriptions and flags duplicate matches', () => {
     const stored = { ...item, id: 'w2', jiraIssueKey: issue.key, description: 'Edited' }
     expect(planJiraImport([issue], [item, stored], 'p1', [])).toEqual({
-      added: [], updated: [], ambiguousKeys: [issue.key],
+      added: [], updated: [], ambiguousKeys: [issue.key], newStatuses: [],
     })
     expect(planJiraImport([issue], [{ ...item, jiraIssueKey: 'BIKE-2' }], 'p1', [])).toEqual({
-      added: [issue], updated: [], ambiguousKeys: [],
+      added: [{ ...issue, importedStatus: 'backlog' }], updated: [], ambiguousKeys: [], newStatuses: [],
     })
   })
 })

@@ -13,7 +13,8 @@ import { storyAssigneeName, storyDocument, storyExportFilename } from '../../dom
 import type { Project, Status, WorkItem } from '../../domain/types'
 import {
   createWorkItem,
-  STATUS_LABELS,
+  isDone,
+  statusLabel,
   moveWorkItem,
   toWorkItemInput,
   updateWorkItem,
@@ -102,9 +103,11 @@ export function WorkItemsSection({ project }: { project: Project }) {
     // The card remounts in its new column; return focus to its status control there.
     pendingFocus.current = item.id
     if (activeSprintView) {
-      const done = status === 'done' ? visibleItems.filter((candidate) => candidate.status === 'done').length + 1 : null
+      const done = isDone(status, project.customStatuses)
+        ? visibleItems.filter((candidate) => candidate.id !== item.id && isDone(candidate.status, project.customStatuses)).length + 1
+        : null
       const progress = done === null ? '' : ` ${done} of ${visibleItems.length} items done.`
-      setMoveFeedback({ itemId: item.id, title: item.title, message: `Moved to ${STATUS_LABELS[status]}.${progress}` })
+      setMoveFeedback({ itemId: item.id, title: item.title, message: `Moved to ${statusLabel(status, project.customStatuses)}.${progress}` })
     }
     dispatch({ type: 'workItem/updated', workItem: moved })
   }
@@ -112,7 +115,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
   async function handleExport(item: WorkItem) {
     const assigneeName = storyAssigneeName(item, assignees)
     const sprintName = sprints.find((s) => s.id === item.sprintId)?.name ?? null
-    const story = storyDocument(item, { assigneeName, projectName: project.name, sprintName })
+    const story = storyDocument(item, { assigneeName, projectName: project.name, sprintName, customStatuses: project.customStatuses })
     const filename = storyExportFilename(item, assigneeName)
     if (exporting.current) return
     exporting.current = true
@@ -244,6 +247,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
 
       <Board
         items={visibleItems}
+        customStatuses={project.customStatuses}
         issueHref={(item) => {
           const params = searchParams.toString()
           return `/projects/${encodeURIComponent(project.id)}/issues/${encodeURIComponent(item.id)}${params ? `?${params}` : ''}`

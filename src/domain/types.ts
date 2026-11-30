@@ -1,4 +1,13 @@
-export type Status = 'backlog' | 'ready' | 'in_progress' | 'review' | 'done'
+export type BuiltInStatus = 'backlog' | 'ready' | 'in_progress' | 'review' | 'done'
+export type CustomStatusId = `custom:${number}`
+export type Status = BuiltInStatus | CustomStatusId
+
+export interface CustomStatus {
+  id: CustomStatusId
+  name: string
+  category: BuiltInStatus
+}
+
 export type Priority = 'low' | 'medium' | 'high' | 'critical'
 export type WorkItemType = 'story' | 'bug'
 export type SprintState = 'planned' | 'active' | 'completed'
@@ -9,6 +18,7 @@ export type Timestamp = string
 export type DateString = string
 
 export interface Project {
+  customStatuses?: CustomStatus[]
   id: string
   name: string
   description: string

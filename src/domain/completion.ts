@@ -1,4 +1,5 @@
-import type { Retro, Sprint, Timestamp, WorkItem } from './types'
+import { isDone } from './workItem'
+import type { CustomStatus, Retro, Sprint, Timestamp, WorkItem } from './types'
 
 /** Where unfinished items go when a sprint is completed. */
 export type CarryOver = { kind: 'backlog' } | { kind: 'sprint'; sprintId: string }
@@ -9,8 +10,8 @@ export interface SprintNotes {
 }
 
 /** Items in the sprint whose status is not Done. */
-export function unfinishedItems(sprint: Sprint, items: WorkItem[]): WorkItem[] {
-  return items.filter((w) => w.sprintId === sprint.id && w.status !== 'done')
+export function unfinishedItems(sprint: Sprint, items: WorkItem[], customStatuses?: CustomStatus[]): WorkItem[] {
+  return items.filter((w) => w.sprintId === sprint.id && !isDone(w.status, customStatuses))
 }
 
 /** The planned sprint that starts soonest in the same project, if any: the default carry-over target. */
@@ -34,6 +35,7 @@ export function completeSprint(
   items: WorkItem[],
   carryOver: CarryOver,
   now: Timestamp,
+  customStatuses?: CustomStatus[],
 ): CompleteResult {
   if (sprint.state !== 'active') return { ok: false, reason: `“${sprint.name}” is not active.` }
 
@@ -46,7 +48,7 @@ export function completeSprint(
     targetId = target.id
   }
 
-  const movedItems = unfinishedItems(sprint, items).map((w) => ({ ...w, sprintId: targetId, updatedAt: now }))
+  const movedItems = unfinishedItems(sprint, items, customStatuses).map((w) => ({ ...w, sprintId: targetId, updatedAt: now }))
   return { ok: true, sprint: { ...sprint, state: 'completed' }, movedItems }
 }
 

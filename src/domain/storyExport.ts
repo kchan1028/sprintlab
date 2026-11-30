@@ -1,5 +1,5 @@
-import type { Assignee, WorkItem } from './types'
-import { PRIORITY_LABELS, STATUS_LABELS, TYPE_LABELS } from './workItem'
+import type { Assignee, CustomStatus, WorkItem } from './types'
+import { PRIORITY_LABELS, statusLabel, TYPE_LABELS } from './workItem'
 
 /**
  * Longest slug for each filename part, in UTF-8 bytes, so the whole name stays under 160 bytes,
@@ -79,18 +79,19 @@ export interface StoryDocument {
 interface StoryContext {
   assigneeName: string
   projectName: string
+  customStatuses?: CustomStatus[]
   sprintName: string | null
   /** Defaults to the viewer's time zone. */
   timeZone?: string
 }
 
-export function storyDocument(item: WorkItem, { assigneeName, projectName, sprintName, timeZone }: StoryContext): StoryDocument {
+export function storyDocument(item: WorkItem, { assigneeName, projectName, sprintName, timeZone, customStatuses }: StoryContext): StoryDocument {
   return {
     heading: `[${storyTicket(item)}] ${item.title.replace(/\s*(?:\r\n|\r|\n)\s*/g, ' ')}`,
     dates: `Created: ${formatStoryDate(item.createdAt, timeZone)}  Updated: ${formatStoryDate(item.updatedAt, timeZone)}`,
     details: [
       ['Type', TYPE_LABELS[item.type]],
-      ['Status', STATUS_LABELS[item.status]],
+      ['Status', statusLabel(item.status, customStatuses)],
       ['Priority', PRIORITY_LABELS[item.priority]],
       ['Assignee', assigneeName],
       ['Sprint', sprintName ?? 'None'],
