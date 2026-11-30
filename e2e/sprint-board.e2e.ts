@@ -13,6 +13,28 @@ async function openDemo(page: Page) {
   await page.getByRole('link', { name: 'SprintLab (demo)' }).click()
 }
 
+function boardRow() {
+  return `(() => {
+    const board = document.querySelector('.board')
+    const columns = [...board.querySelectorAll('.board-column')].filter((el) => getComputedStyle(el).display !== 'none')
+    const tops = new Set(columns.map((el) => Math.round(el.getBoundingClientRect().top)))
+    return {
+      oneRow: tops.size === 1,
+      scrolls: board.scrollWidth > board.clientWidth,
+      pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
+      visible: columns.length,
+    }
+  })()`
+}
+
+function columnFitsInBoard(status: string) {
+  return `(() => {
+    const board = document.querySelector('.board').getBoundingClientRect()
+    const column = document.querySelector(${JSON.stringify(`.board-column[data-status="${status}"]`)}).getBoundingClientRect()
+    return column.left >= board.left - 1 && column.right <= board.right + 1
+  })()`
+}
+
 test('during an active sprint, Board and Sprints open separately, with new sprints next to upcoming work', { tag: '@smoke' }, async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('A small project and bug tracker for a solo developer.')).toBeVisible()
@@ -389,4 +411,83 @@ test('a narrow active sprint sticks board links and shows the breakdown on Sprin
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Board', exact: true })).toBeVisible()
   await expect(page.getByLabel('Show').locator('option:checked')).toHaveText('Sprint 3 (Active)')
+})
+
+test('on a phone, board columns stay in one row and scroll sideways', { tag: '@smoke' }, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openDemo(page)
+
+  const board = page.locator('.board')
+  await expect(board).toHaveCSS('display', 'flex')
+  await expect(board).toHaveCSS('flex-wrap', 'nowrap')
+  await expect(board).toHaveCSS('overflow-x', 'auto')
+  expect(await page.evaluate(boardRow())).toEqual({ oneRow: true, scrolls: true, pageOverflow: false, visible: 3 })
+  expect(await page.evaluate(columnFitsInBoard('done'))).toBe(false)
+
+  await page.getByRole('navigation', { name: 'Board columns' }).getByRole('link', { name: 'Done (1)' }).click()
+  await expect(page.locator('#column-done')).toBeInViewport()
+  expect(await page.evaluate(columnFitsInBoard('done'))).toBe(true)
+  expect(await page.evaluate(boardRow())).toEqual({ oneRow: true, scrolls: true, pageOverflow: false, visible: 3 })
+})
+
+test('below 1200px, five populated columns stay in one scrolling row', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 })
+  await openDemo(page)
+  await page.getByRole('button', { name: 'Show all' }).click()
+  const jumps = page.getByRole('navigation', { name: 'Board columns' })
+  await expect(jumps.getByRole('link', { name: 'Backlog (2)' })).toBeVisible()
+  await expect(jumps.getByRole('link', { name: 'Ready (1)' })).toBeVisible()
+
+  await expect(page.locator('.board-column')).toHaveCount(5)
+  expect(await page.evaluate(boardRow())).toEqual({ oneRow: true, scrolls: true, pageOverflow: false, visible: 5 })
+  await page.evaluate(`document.querySelector('.board').scrollLeft = 0`)
+  expect(await page.evaluate(columnFitsInBoard('done'))).toBe(false)
+
+  await jumps.getByRole('link', { name: 'Done (7)' }).click()
+  await expect(page.locator('#column-done')).toBeInViewport()
+  expect(await page.evaluate(columnFitsInBoard('done'))).toBe(true)
+  expect(await page.evaluate(columnFitsInBoard('backlog'))).toBe(false)
+})
+
+test('focusing a card scrolls its column into the board', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openDemo(page)
+  await expect(page.locator('.board-column[data-status="done"]')).toBeVisible()
+  expect(await page.evaluate(columnFitsInBoard('done'))).toBe(false)
+
+  await page.evaluate(`(() => {
+    const calls = []
+    window.__columnScrolls = calls
+    const original = HTMLElement.prototype.scrollIntoView
+    HTMLElement.prototype.scrollIntoView = function (options) {
+      if (this.classList.contains('board-column')) {
+        calls.push({ status: this.getAttribute('data-status'), options: options && typeof options === 'object' ? { ...options } : options })
+      }
+      return original.call(this, options)
+    }
+  })()`)
+
+  await page.getByLabel('Show').focus()
+  const link = page.locator('.board-column[data-status="done"] .card-link')
+  await link.focus()
+  await expect(link).toBeFocused()
+  expect(await page.evaluate(columnFitsInBoard('done'))).toBe(true)
+  expect(await page.evaluate('window.__columnScrolls')).toContainEqual({
+    status: 'done',
+    options: { block: 'nearest', inline: 'nearest', container: 'nearest' },
+  })
+})
+
+test('focusing a card stays put when the column has no scrollIntoView', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openDemo(page)
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(String(error)))
+
+  await page.locator('.board-column[data-status="done"]').evaluate('column => { Object.defineProperty(column, "scrollIntoView", { configurable: true, value: undefined }) }')
+  const link = page.locator('.board-column[data-status="done"] .card-link')
+  await link.focus()
+  await expect(link).toBeFocused()
+  expect(errors).toEqual([])
+  expect(await page.evaluate(boardRow())).toMatchObject({ oneRow: true, scrolls: true, pageOverflow: false, visible: 3 })
 })
