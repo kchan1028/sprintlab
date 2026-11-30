@@ -33,7 +33,11 @@ function validCustomStatuses(value: unknown): boolean {
 
 export function isProject(v: unknown): v is Project {
   return isObj(v) && isStr(v.id) && isStr(v.name) && isStr(v.description) && isStr(v.createdAt) && isStr(v.updatedAt) &&
-    (v.customStatuses === undefined || validCustomStatuses(v.customStatuses))
+    (v.customStatuses === undefined || validCustomStatuses(v.customStatuses)) &&
+    (v.boardStatusOrder === undefined || (
+      Array.isArray(v.boardStatusOrder) &&
+      v.boardStatusOrder.every((id: unknown) => oneOf(id, STATUSES) || isCustomStatusId(id))
+    ))
 }
 
 export function isWorkItem(v: unknown): v is WorkItem {

@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createProject } from '../../domain/project'
+import { createWorkItem } from '../../domain/workItem'
 import { emptyData, loadData, saveData } from '../../repository/storage'
 import { renderApp } from '../../test/renderApp'
 
@@ -29,6 +30,41 @@ describe('Work items', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Bike calculator' }))
     expect(screen.getByRole('heading', { level: 2, name: 'Bike calculator' })).toBeInTheDocument()
     expect(screen.getByText(/No work items yet/)).toBeInTheDocument()
+  })
+
+  it('restores the reordered built-in and Jira status columns when reopening the project', async () => {
+    const user = userEvent.setup()
+    const item = createWorkItem({
+      type: 'story', title: 'Check dimensions', description: '', priority: 'medium', acceptanceCriteria: [],
+    }, project.id, 'w1', project.createdAt)
+    saveData({
+      ...emptyData(),
+      projects: [{
+        ...project,
+        customStatuses: [{ id: 'custom:1', name: 'QA', category: 'review' }],
+      }, other],
+      workItems: [{ ...item, status: 'custom:1' }],
+    })
+
+    const columnNames = () => screen.getAllByRole('region').filter((region) => region.hasAttribute('data-status'))
+      .map((region) => within(region).getByRole('heading', { level: 3 }).textContent)
+    const app = renderApp('/projects/p1')
+    await user.click(screen.getByText('Reorder columns'))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Column' }), 'custom:1')
+    await user.click(screen.getByRole('button', { name: 'Move left' }))
+    await user.click(screen.getByRole('button', { name: 'Move left' }))
+
+    const expected = ['Backlog (0)', 'Ready (0)', 'In Progress (0)', 'QA (1)', 'Review (0)', 'Done (0)']
+    expect(columnNames()).toEqual(expected)
+    app.unmount()
+
+    const reopened = renderApp('/projects/p1')
+    expect(columnNames()).toEqual(expected)
+    expect(within(screen.getByRole('region', { name: /QA/ })).getByRole('link', { name: item.title })).toBeInTheDocument()
+    reopened.unmount()
+
+    renderApp('/projects/p2')
+    expect(columnNames()).toEqual(['Backlog (0)', 'Ready (0)', 'In Progress (0)', 'Review (0)', 'Done (0)'])
   })
 
   it('shows not found for an unknown project id', () => {

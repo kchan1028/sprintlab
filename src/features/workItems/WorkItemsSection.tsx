@@ -129,8 +129,13 @@ export function WorkItemsSection({ project }: { project: Project }) {
         Status tracks progress. Sprint groups planned work. No sprint means product backlog.
       </p>
       <Board
+        key={project.id}
         items={visibleItems}
         customStatuses={project.customStatuses}
+        statusOrder={project.boardStatusOrder}
+        onStatusOrderChange={(boardStatusOrder) => {
+          dispatch({ type: 'project/updated', project: { ...project, boardStatusOrder, updatedAt: now() } })
+        }}
         issueHref={(item) => {
           const params = searchParams.toString()
           return `/projects/${encodeURIComponent(project.id)}/issues/${encodeURIComponent(item.id)}${params ? `?${params}` : ''}`

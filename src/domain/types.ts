@@ -19,6 +19,7 @@ export type DateString = string
 
 export interface Project {
   customStatuses?: CustomStatus[]
+  boardStatusOrder?: Status[]
   id: string
   name: string
   description: string
