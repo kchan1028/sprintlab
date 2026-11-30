@@ -136,9 +136,6 @@ export function Board({
                         </>
                       )}
                       {activeSprintView ? assignment : criteria}
-                      <button type="button" className="item-export" onClick={() => onExport(item)}>
-                        Export as Markdown{' '}<span className="visually-hidden">for {item.title}</span>
-                      </button>
                     </>
                   )
                   return (
@@ -202,6 +199,9 @@ export function Board({
                             Edit
                           </button>
                         )}
+                        <button type="button" aria-label={`Export ${item.title} as Markdown`} onClick={() => onExport(item)}>
+                          Export
+                        </button>
                       </div>
                       {activeSprintView ? (
                         <div id={detailsId} className="item-details item-reading" hidden={!expanded}>

@@ -182,6 +182,7 @@ test('an active sprint card opens its reading view from the title', { tag: '@smo
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await expect(reading).toBeHidden()
   await expect(toggle.locator('span')).toHaveCSS('-webkit-line-clamp', '3')
+  await expect(card.getByRole('button', { name: 'Export Accessibility pass as Markdown' })).toBeVisible()
 
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -193,7 +194,6 @@ test('an active sprint card opens its reading view from the title', { tag: '@smo
   await expect(reading.getByText('axe finds no violations')).toBeVisible()
   await expect(reading.getByText('No acceptance criteria yet.')).toHaveCount(0)
   await expect(reading.getByLabel('Sprint for Accessibility pass').locator('option:checked')).toHaveText('Sprint 3 (Active)')
-  await expect(reading.getByRole('button', { name: 'Export as Markdown for Accessibility pass' })).toBeVisible()
   await expect(toggle.locator('span')).toHaveCSS('-webkit-line-clamp', 'none')
   const criteriaBox = await reading.locator('.item-criteria').boundingBox()
   const sprintBox = await reading.getByLabel('Sprint for Accessibility pass').boundingBox()

@@ -154,7 +154,11 @@ describe('Story export', () => {
       names.push(this.download)
     })
     renderApp('/projects/p1?sprint=all')
-    await user.click(screen.getByRole('button', { name: 'Export as Markdown for Fix login' }))
+    const exportButton = screen.getByRole('button', { name: 'Export Fix login as Markdown' })
+    // Visible on the card, not hidden inside the Details disclosure.
+    expect(exportButton.closest('details')).toBeNull()
+    expect(exportButton).toHaveTextContent('Export')
+    await user.click(exportButton)
     expect(names).toEqual(['sprintlab-alex-kim-proj-12-fix-login.md'])
     const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob
     expect(blob.type).toBe('text/markdown')
