@@ -3,6 +3,7 @@
 # or add it under test_map in AGENTS.md.
 config/**=e2e/platform.e2e.ts
 index.html=e2e/platform.e2e.ts
+src/App.tsx=e2e/issue-page.e2e.ts
 src/components/**=e2e/workspace.e2e.ts
 src/components/AppearanceSelect.tsx=e2e/platform.e2e.ts
 src/domain/**=e2e/main-flow.e2e.ts
@@ -31,12 +32,18 @@ src/features/workItems/**=e2e/palette.e2e.ts
 src/features/workItems/**=e2e/sprint-board.e2e.ts
 src/features/workItems/**=e2e/workspace.e2e.ts
 src/features/workItems/Board.tsx=e2e/issue-inspector.e2e.ts
+src/features/workItems/Board.tsx=e2e/issue-page.e2e.ts
 src/features/workItems/Board.tsx=e2e/jira-comments.e2e.ts
 src/features/workItems/Board.tsx=e2e/jira-import.e2e.ts
 src/features/workItems/Board.tsx=e2e/jira-issue-key.e2e.ts
 src/features/workItems/Board.tsx=e2e/story-export.e2e.ts
+src/features/workItems/WorkItemPage.tsx=e2e/issue-inspector.e2e.ts
+src/features/workItems/WorkItemPage.tsx=e2e/issue-page.e2e.ts
+src/features/workItems/WorkItemsSection.tsx=e2e/issue-inspector.e2e.ts
+src/features/workItems/WorkItemsSection.tsx=e2e/issue-page.e2e.ts
 src/features/workItems/WorkItemsSection.tsx=e2e/story-export.e2e.ts
 src/index.css=e2e/issue-inspector.e2e.ts
+src/index.css=e2e/issue-page.e2e.ts
 src/index.css=e2e/palette.e2e.ts
 src/index.css=e2e/platform.e2e.ts
 src/index.css=e2e/sprint-board.e2e.ts

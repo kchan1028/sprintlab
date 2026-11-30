@@ -25,7 +25,7 @@ Built to explore product and frontend engineering decisions: what to prioritize 
 3. Expand **Details and sprint** to inspect an item's criteria or assignment. Change its **Status** to move it through the board.
 4. Open **Complete sprint** to inspect the carryover decision. **Cancel** leaves the sprint unchanged.
 
-In **Your data**, use **Import from Jira** to add issues from a Jira CSV to an existing project or update matching issues by key. Comments from that export are saved on the work item, separate from its description. An Acceptance Criteria column is saved as the work item's acceptance criteria and shown under that heading.
+In **Your data**, use **Import from Jira** to add issues from a Jira CSV to an existing project or update matching issues by key. Comments from that export are saved on the work item, separate from its description. An Acceptance Criteria column is saved as the work item's acceptance criteria and shown under that heading. Each issue lands in the board column for its Jira status. Jira's Status Category (To Do, In Progress or Done) decides when it disagrees with the status name or the name is custom, and the preview lists those cases and any status that would fall back to Backlog.
 
 Choose **System**, **Light**, or **Dark** in the header. Project data stays in the browser; JSON export/import provides a manual backup path. The optional AI story drafter is disabled on the public demo.
 

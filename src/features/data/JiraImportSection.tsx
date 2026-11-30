@@ -1,6 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router'
-import { createWorkItem, emptyWorkItemInput, toWorkItemInput, updateWorkItem } from '../../domain/workItem'
+import { STATUS_LABELS, createWorkItem, emptyWorkItemInput, toWorkItemInput, updateWorkItem } from '../../domain/workItem'
 import { useAppData } from '../../state/useAppData'
 import { MAX_IMPORT_BYTES, MAX_IMPORT_SIZE_LABEL } from './importFile'
 import { checkJiraCsv, jiraImportDescription, type JiraIssue } from '../../domain/jiraCsv'
@@ -27,6 +27,11 @@ export function JiraImportSection({ announce, confirmation }: {
   const project = data.projects.find((candidate) => candidate.id === projectId)
 
   const plan = preview && project ? planJiraImport(preview.issues, data.workItems, project.id, data.sprints) : null
+  // Notices describe what the import will do: an update that keeps its status (completed sprint) isn't listed.
+  const keptKeys = new Set(plan?.updated.filter(({ issue, status }) => status !== issue.status).map(({ issue }) => issue.key))
+  const moving = preview ? preview.issues.filter((issue) => !keptKeys.has(issue.key)) : []
+  const unmapped = unmappedStatuses(moving)
+  const conflicts = statusConflicts(moving)
 
   async function readFile(event: ChangeEvent<HTMLInputElement>) {
     const read = ++latestRead.current
@@ -130,6 +135,22 @@ export function JiraImportSection({ announce, confirmation }: {
               {data.projects.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select>
           </div>
+          {unmapped.length > 0 && (
+            <p className="field-hint">
+              SprintLab doesn’t recognise the Jira {unmapped.length === 1 ? 'status' : 'statuses'}{' '}
+              {unmapped.map((name) => `“${name}”`).join(', ')}, so those issues will be imported to Backlog.
+              Export with “All fields” so the Status Category column is included and they land in the right column.
+            </p>
+          )}
+          {conflicts.length > 0 && (
+            <ul className="field-hint" aria-label="Statuses placed by Jira’s Status Category">
+              {conflicts.map(({ name, category, column }) => (
+                <li key={`${name}|${category}`}>
+                  “{name}” is in Jira’s {category} category, so it will be imported to {column}.
+                </li>
+              ))}
+            </ul>
+          )}
           {plan && (
             <div aria-live="polite">
               {plan.ambiguousKeys.length > 0 ? (
@@ -156,6 +177,22 @@ export function JiraImportSection({ announce, confirmation }: {
       )}
     </section>
   )
+}
+
+/** Distinct name and category pairs where Jira's Status Category overrode the status name. */
+function statusConflicts(issues: JiraIssue[]): { name: string; category: string; column: string }[] {
+  const seen = new Map<string, { name: string; category: string; column: string }>()
+  for (const issue of issues) {
+    if (!issue.statusConflict || !issue.status) continue
+    const { name, category } = issue.statusConflict
+    seen.set(`${name}|${category}`, { name, category, column: STATUS_LABELS[issue.status] })
+  }
+  return [...seen.values()]
+}
+
+/** Distinct Jira statuses that had no SprintLab match, in file order. */
+function unmappedStatuses(issues: JiraIssue[]): string[] {
+  return [...new Set(issues.flatMap((issue) => (issue.unmappedStatus ? [issue.unmappedStatus] : [])))]
 }
 
 function issueCount(count: number): string {
