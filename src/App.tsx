@@ -8,6 +8,7 @@ import { StorageError } from './components/StorageError'
 import { DataPage } from './features/data/DataPage'
 import { ProjectPage } from './features/projects/ProjectPage'
 import { ProjectsPage } from './features/projects/ProjectsPage'
+import { WorkItemPage } from './features/workItems/WorkItemPage'
 import { loadData, resetData, type LoadResult } from './repository/storage'
 import { AppDataProvider } from './state/AppDataProvider'
 import { useAppData } from './state/useAppData'
@@ -59,6 +60,7 @@ function App() {
             <Routes>
               <Route path="/" element={<ProjectsPage />} />
               <Route path="/projects/:projectId" element={<ProjectPage />} />
+              <Route path="/projects/:projectId/issues/:itemId" element={<WorkItemPage />} />
               <Route path="/data" element={<DataPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
