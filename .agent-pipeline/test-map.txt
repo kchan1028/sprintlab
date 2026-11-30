@@ -35,6 +35,7 @@ src/features/data/**=e2e/platform.e2e.ts
 src/features/data/JiraImportSection.tsx=e2e/jira-fields.e2e.ts
 src/features/projects/**=e2e/main-flow.e2e.ts
 src/features/projects/**=e2e/palette.e2e.ts
+src/features/projects/ProjectPage.tsx=e2e/sprint-board.e2e.ts
 src/features/projects/ProjectsPage.tsx=e2e/jira-custom-statuses.e2e.ts
 src/features/sprints/**=e2e/jira-custom-statuses.e2e.ts
 src/features/sprints/**=e2e/palette.e2e.ts
