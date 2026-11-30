@@ -113,6 +113,7 @@ test('Export sits on the card and downloads a PDF without opening details', { ta
   const storyFile = await storyDownload
   expect(storyFile.suggestedFilename()).toBe('alex-kim-proj-12-fix-login.pdf')
   const storyPdf = await pdfText(storyFile)
+  expect(storyPdf.startsWith('[PROJ-12] Fix login ')).toBe(true)
   for (const text of [
     '[PROJ-12] Fix login',
     'Type Story',
@@ -138,6 +139,7 @@ test('Export sits on the card and downloads a PDF without opening details', { ta
   const bugFile = await bugDownload
   expect(bugFile.suggestedFilename()).toBe('unassigned-3f9a2c1b-crash-on-save.pdf')
   const bugPdf = await pdfText(bugFile)
+  expect(bugPdf.startsWith('[3f9a2c1b] Crash on save ')).toBe(true)
   for (const text of [
     '[3f9a2c1b] Crash on save',
     'Type Bug',

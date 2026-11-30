@@ -179,20 +179,20 @@ describe('Story export', () => {
     expect((vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob).type).toBe('application/pdf')
   })
 
-  it('reports only the latest export when two overlap', async () => {
+  it('ignores another export while a PDF is being prepared, so each result is reported', async () => {
     const user = userEvent.setup()
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    let failFirst: (error: Error) => void = () => {}
-    vi.mocked(storyPdfBlob).mockImplementationOnce(() => new Promise<Blob>((_, reject) => (failFirst = reject)))
+    let finishFirst: (blob: Blob) => void = () => {}
+    vi.mocked(storyPdfBlob).mockImplementationOnce(() => new Promise<Blob>((resolve) => (finishFirst = resolve)))
     renderApp('/projects/p1?sprint=all')
     const exportButton = screen.getByRole('button', { name: 'Export Fix login as PDF' })
     await user.click(exportButton)
     await user.click(exportButton)
+    expect(storyPdfBlob).toHaveBeenCalledTimes(1)
+    finishFirst(new Blob(['%PDF-1.3'], { type: 'application/pdf' }))
     expect(await screen.findByText('Exported alex-kim-proj-12-fix-login.pdf.')).toBeInTheDocument()
-    failFirst(new Error('late failure'))
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.getByText('Exported alex-kim-proj-12-fix-login.pdf.')).toBeInTheDocument()
+    await user.click(exportButton)
+    expect(storyPdfBlob).toHaveBeenCalledTimes(2)
   })
 
   it('says so when the PDF cannot be created', async () => {
