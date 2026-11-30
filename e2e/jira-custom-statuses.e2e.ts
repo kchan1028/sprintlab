@@ -190,11 +190,39 @@ test('@smoke a Jira import adds a column for each unmatched status and reuses it
   expect(await labelColor(page, 'Waiting on vendor')).not.toBe(await labelColor(page, 'Backlog'))
 
   await page.setViewportSize({ width: 1100, height: 800 })
-  const tracks = await page.evaluate('getComputedStyle(document.querySelector(".board")).gridTemplateColumns.split(" ").length')
-  expect(tracks).toBe(2)
+  const row = await page.evaluate(`(() => {
+    const board = document.querySelector('.board')
+    const columns = [...board.querySelectorAll('.board-column')].filter((el) => getComputedStyle(el).display !== 'none')
+    const tops = new Set(columns.map((el) => Math.round(el.getBoundingClientRect().top)))
+    return { oneRow: tops.size === 1, scrolls: board.scrollWidth > board.clientWidth }
+  })()`)
+  expect(row).toEqual({ oneRow: true, scrolls: true })
   await expect(page.locator('.board-column[data-status="ready"]')).toBeHidden()
   await expect(column(page, /^Waiting on vendor/)).toBeVisible()
   expect(await page.evaluate('document.documentElement.scrollWidth > window.innerWidth')).toBe(false)
+
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await expect(page.locator('.board')).toHaveAttribute('tabindex', '0')
+  await expect(page.locator('.board')).not.toHaveAttribute('role')
+  await expect(page.getByRole('region', { name: 'Board', exact: true })).toHaveCount(1)
+  const wide = await page.evaluate(`(() => {
+    const board = document.querySelector('.board')
+    const columns = [...board.querySelectorAll('.board-column')].filter((el) => getComputedStyle(el).display !== 'none')
+    const tops = new Set(columns.map((el) => Math.round(el.getBoundingClientRect().top)))
+    return {
+      oneRow: tops.size === 1,
+      scrolls: board.scrollWidth > board.clientWidth,
+      pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
+      tabIndex: board.tabIndex,
+    }
+  })()`)
+  expect(wide).toEqual({ oneRow: true, scrolls: true, pageOverflow: false, tabIndex: 0 })
+  const wideJumps = page.getByRole('navigation', { name: 'Board columns' })
+  await expect(wideJumps).toBeVisible()
+  await expect(wideJumps.getByRole('link', { name: 'Ready (0)' })).toBeVisible()
+  await wideJumps.getByRole('link', { name: 'Ready (0)' }).click()
+  await expect(page.locator('#column-ready')).toBeInViewport()
+  await expect(page.locator('#column-ready')).toBeFocused()
 
   await page.reload()
   await expect(column(page, /^Waiting on vendor/).getByRole('heading', { name: 'Custom flow' })).toBeVisible()
