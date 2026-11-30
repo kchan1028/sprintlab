@@ -115,6 +115,19 @@ export function WorkItemPage() {
             {item.jiraAssignee !== undefined && <><dt>Jira assignee</dt><dd>{item.jiraAssignee ?? 'Unassigned'}</dd></>}
             <dt>Sprint</dt><dd>{sprint?.name ?? 'No sprint assigned'}</dd>
           </dl>
+          {!!item.jiraFields?.length && (
+            <details className="issue-page-jira-fields">
+              <summary>Jira fields</summary>
+              <dl>
+                {item.jiraFields.map(({ name, value }, index) => (
+                  <div key={index}>
+                    <dt>{name || 'Unnamed column'}</dt>
+                    <dd className="item-description">{value || '—'}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+          )}
         </aside>
       </div>
     </section>

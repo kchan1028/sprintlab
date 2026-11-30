@@ -24,6 +24,9 @@ export function isWorkItem(v: unknown): v is WorkItem {
     oneOf(v.type, ['story', 'bug']) &&
     isStr(v.title) &&
     (v.jiraIssueKey === undefined || (isStr(v.jiraIssueKey) && v.jiraIssueKey.trim().length > 0)) &&
+    (v.jiraFields === undefined || (
+      Array.isArray(v.jiraFields) && v.jiraFields.every((field) => isObj(field) && isStr(field.name) && isStr(field.value))
+    )) &&
     (v.jiraAssignee == null || isStr(v.jiraAssignee)) &&
     (v.jiraComments === undefined || (Array.isArray(v.jiraComments) && v.jiraComments.every((entry) => isStr(entry) && entry.trim().length > 0))) &&
     (v.assigneeId == null || isStr(v.assigneeId)) &&

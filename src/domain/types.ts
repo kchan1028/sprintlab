@@ -21,12 +21,19 @@ export interface Assignee {
   name: string
 }
 
+export interface JiraField {
+  name: string
+  value: string
+}
+
 export interface WorkItem {
   id: string
   projectId: string
   type: WorkItemType
   title: string
   jiraIssueKey?: string
+  /** Original CSV headers and values, including repeated columns. */
+  jiraFields?: JiraField[]
   jiraAssignee?: string | null
   /** Replaced when a Jira CSV includes Comment columns. Omitted when that column is absent. */
   jiraComments?: string[]

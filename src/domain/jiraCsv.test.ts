@@ -3,7 +3,7 @@ import { checkJiraCsv, jiraImportDescription, jiraStatus } from './jiraCsv'
 import { WORK_ITEM_TITLE_MAX } from './workItem'
 
 describe('Jira issue exports', () => {
-  it('handles BOM, CRLF, reordered columns, multiline fields and repeated unused headers', () => {
+  it('handles BOM, CRLF, reordered columns, multiline fields and repeated headers', () => {
     const result = checkJiraCsv(
       '\uFEFFIssue key,Summary,Issue Type,Priority,Status,Description,Comment,Comment\r\n' +
       'BIKE-1,"Fix ""front"", brake",Bug,Highest,In Progress,"First line\r\nSecond line",,\r\n' +
@@ -14,6 +14,12 @@ describe('Jira issue exports', () => {
       issues: [
         {
           key: 'BIKE-1',
+          fields: [
+            { name: 'Issue key', value: 'BIKE-1' }, { name: 'Summary', value: 'Fix "front", brake' },
+            { name: 'Issue Type', value: 'Bug' }, { name: 'Priority', value: 'Highest' },
+            { name: 'Status', value: 'In Progress' }, { name: 'Description', value: 'First line\r\nSecond line' },
+            { name: 'Comment', value: '' }, { name: 'Comment', value: '' },
+          ],
           comments: [],
           input: {
             title: 'Fix "front", brake', description: 'Jira issue BIKE-1\n\nFirst line\r\nSecond line',
@@ -23,6 +29,12 @@ describe('Jira issue exports', () => {
         },
         {
           key: 'BIKE-2',
+          fields: [
+            { name: 'Issue key', value: 'BIKE-2' }, { name: 'Summary', value: 'Check tires' },
+            { name: 'Issue Type', value: 'Task' }, { name: 'Priority', value: 'Unknown' },
+            { name: 'Status', value: 'Custom' }, { name: 'Description', value: '' },
+            { name: 'Comment', value: '' }, { name: 'Comment', value: '' },
+          ],
           comments: [],
           input: {
             title: 'Check tires', description: 'Jira issue BIKE-2',

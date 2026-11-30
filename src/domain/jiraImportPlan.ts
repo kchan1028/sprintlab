@@ -1,5 +1,12 @@
-import type { Sprint, Status, WorkItem } from './types'
+import type { JiraField, Sprint, Status, WorkItem } from './types'
 import type { JiraIssue } from './jiraCsv'
+
+export function mergeJiraFields(previous: JiraField[], incoming: JiraField[]): JiraField[] {
+  const columnKey = (name: string) => name.trim().toLowerCase()
+  // Replace all occurrences of a column supplied by the latest import.
+  const incomingNames = new Set(incoming.map(({ name }) => columnKey(name)))
+  return [...incoming, ...previous.filter(({ name }) => !incomingNames.has(columnKey(name)))]
+}
 
 export function planJiraImport(issues: JiraIssue[], workItems: WorkItem[], projectId: string, sprints: Sprint[]) {
   const completedSprintIds = new Set(

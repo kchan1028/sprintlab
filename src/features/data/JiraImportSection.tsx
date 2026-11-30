@@ -4,7 +4,7 @@ import { STATUS_LABELS, createWorkItem, emptyWorkItemInput, toWorkItemInput, upd
 import { useAppData } from '../../state/useAppData'
 import { MAX_IMPORT_BYTES, MAX_IMPORT_SIZE_LABEL } from './importFile'
 import { checkJiraCsv, jiraImportDescription, type JiraIssue } from '../../domain/jiraCsv'
-import { planJiraImport } from '../../domain/jiraImportPlan'
+import { mergeJiraFields, planJiraImport } from '../../domain/jiraImportPlan'
 
 type Preview = { fileName: string; issues: JiraIssue[] }
 
@@ -71,6 +71,7 @@ export function JiraImportSection({ announce, confirmation }: {
         description: jiraImportDescription(issue),
       }, project.id, crypto.randomUUID(), now),
       jiraIssueKey: issue.key,
+      jiraFields: issue.fields,
       ...(issue.assignee !== undefined && { jiraAssignee: issue.assignee }),
       ...(issue.comments !== undefined && { jiraComments: issue.comments }),
       ...(issue.acceptanceCriteria !== undefined && { acceptanceCriteria: issue.acceptanceCriteria }),
@@ -84,6 +85,7 @@ export function JiraImportSection({ announce, confirmation }: {
       }, now),
       acceptanceCriteria: issue.acceptanceCriteria ?? item.acceptanceCriteria,
       jiraIssueKey: issue.key,
+      jiraFields: mergeJiraFields(item.jiraFields ?? [], issue.fields),
       ...(issue.assignee !== undefined && { jiraAssignee: issue.assignee }),
       ...(issue.comments !== undefined && { jiraComments: issue.comments }),
       status,
