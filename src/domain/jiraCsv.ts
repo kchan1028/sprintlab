@@ -82,7 +82,8 @@ const jiraCommentTime = /^\d{1,4}[/.-][A-Za-z0-9]{1,9}[/.-]\d{1,4}(?:[ T]\d{1,2}
 /** `Acceptance Criteria` or Jira’s `Custom field (Acceptance Criteria)`, with an optional field id. */
 const jiraCriteriaColumn = /^acceptance criteria$|^custom field \(acceptance criteria\)(?:\s*\[[^\]]+\])?$/
 
-const jiraCriterionMarker = /^(?:[*#]+|[-+•]|\d{1,3}[.)])\s+(?:(?:\[[ xX]\])\s*)?(.*)$/
+const jiraCriterionMarker = /^(?:[*#]+|[-+•]|\d{1,3}[.)])\s+(?:(?:\[[ xX]\])(?:\s+|$))?(.*)$/
+const jiraBareMarker = /^(?:[*#]+|[-+•]|\d{1,3}[.)])$/
 
 /** One criterion per line. Jira list markers (`*`, `#`, nested runs) and checklist boxes are labels, not part of the criterion. An empty marker is dropped. An indented line continues only the list item directly above it. */
 function jiraAcceptanceCriteria(cells: readonly string[]): string[] {
@@ -102,7 +103,7 @@ function criteriaInCell(cell: string): string[] {
     }
     const match = jiraCriterionMarker.exec(line.trimStart())
     const text = (match ? match[1] : line.trim()).trim()
-    if (match && !text) {
+    if ((match && !text) || jiraBareMarker.test(line.trim())) {
       parsed.push({ boundary: true })
       continue
     }
