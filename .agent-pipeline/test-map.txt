@@ -4,6 +4,7 @@
 config/**=e2e/platform.e2e.ts
 index.html=e2e/platform.e2e.ts
 src/App.tsx=e2e/issue-page.e2e.ts
+src/App.tsx=e2e/sprint-board.e2e.ts
 src/components/**=e2e/workspace.e2e.ts
 src/components/AppearanceSelect.tsx=e2e/platform.e2e.ts
 src/components/WorkProgress.tsx=e2e/jira-custom-statuses.e2e.ts
