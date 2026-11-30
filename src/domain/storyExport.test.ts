@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkItem } from './types'
-import { slugify, storyAssigneeName, storyExportFilename, storyTicket, storyToMarkdown } from './storyExport'
+import {
+  formatStoryDate,
+  slugify,
+  storyAssigneeName,
+  storyDocument,
+  storyExportFilename,
+  storyTicket,
+} from './storyExport'
 
 const item = (overrides: Partial<WorkItem> = {}): WorkItem => ({
   id: '3f9a2c1b-7d4e-4a1f-9b2c-1234567890ab',
@@ -50,7 +57,7 @@ describe('storyTicket', () => {
   })
 
   it('slugs a short id that contains punctuation in the filename', () => {
-    expect(storyExportFilename(item({ id: 'abc-def-123' }), 'Unassigned')).toBe('sprintlab-unassigned-abc-def-add-dark-mode.md')
+    expect(storyExportFilename(item({ id: 'abc-def-123' }), 'Unassigned')).toBe('unassigned-abc-def-add-dark-mode.pdf')
   })
 })
 
@@ -70,144 +77,97 @@ describe('storyAssigneeName', () => {
 })
 
 describe('storyExportFilename', () => {
-  it('follows sprintlab-assignee-ticket-title.md', () => {
+  it('follows assignee-ticket-title.pdf with no app prefix', () => {
     expect(storyExportFilename(item({ jiraIssueKey: 'PROJ-12', title: 'Fix login' }), 'Alex Kim')).toBe(
-      'sprintlab-alex-kim-proj-12-fix-login.md',
+      'alex-kim-proj-12-fix-login.pdf',
     )
-    expect(storyExportFilename(item(), 'Unassigned')).toBe('sprintlab-unassigned-3f9a2c1b-add-dark-mode.md')
+    expect(storyExportFilename(item(), 'Unassigned')).toBe('unassigned-3f9a2c1b-add-dark-mode.pdf')
   })
 
   it('keeps a non-Latin assignee name instead of calling the item unassigned', () => {
-    expect(storyExportFilename(item(), '李雷')).toBe('sprintlab-李雷-3f9a2c1b-add-dark-mode.md')
+    expect(storyExportFilename(item(), '李雷')).toBe('李雷-3f9a2c1b-add-dark-mode.pdf')
   })
 
   it('keeps every part when a name or title has no letters or digits', () => {
-    expect(storyExportFilename(item({ title: '🚀🚀' }), '✨')).toBe('sprintlab-unassigned-3f9a2c1b-story.md')
+    expect(storyExportFilename(item({ title: '🚀🚀' }), '✨')).toBe('unassigned-3f9a2c1b-story.pdf')
   })
 
   const utf8Bytes = (text: string) => new TextEncoder().encode(text).length
 
   it('stays a safe, bounded filename for a 120-character title', () => {
     const name = storyExportFilename(item({ title: 'Long title '.repeat(11) }), 'A'.repeat(80))
-    expect(name).toMatch(/^sprintlab-[a-z0-9-]+\.md$/)
+    expect(name).toMatch(/^[a-z0-9-]+\.pdf$/)
     expect(utf8Bytes(name)).toBeLessThanOrEqual(160)
   })
 
   it('caps CJK names and titles by bytes, well under the 255-byte filename limit', () => {
     const name = storyExportFilename(item({ jiraIssueKey: 'PROJ-1', title: '登'.repeat(120) }), '李'.repeat(30))
     expect(utf8Bytes(name)).toBeLessThanOrEqual(160)
-    expect(name).toMatch(/^sprintlab-李+-proj-1-登+\.md$/u)
+    expect(name).toMatch(/^李+-proj-1-登+\.pdf$/u)
   })
 })
 
-describe('storyToMarkdown', () => {
-  it('writes the story with its fields, description and criteria checklist', () => {
-    const md = storyToMarkdown(
+describe('formatStoryDate', () => {
+  it('shows the day in the given time zone, as the viewer would see it', () => {
+    expect(formatStoryDate('2026-11-30T00:08:00.000Z', 'UTC')).toBe('30 Nov 2026')
+    expect(formatStoryDate('2026-11-30T00:08:00.000Z', 'America/Los_Angeles')).toBe('29 Nov 2026')
+  })
+
+  it('returns an unreadable timestamp unchanged', () => {
+    expect(formatStoryDate('not a date')).toBe('not a date')
+  })
+})
+
+describe('storyDocument', () => {
+  const context = { assigneeName: 'Alex Kim', projectName: 'SprintLab', sprintName: 'Sprint 3', timeZone: 'UTC' }
+
+  it('lays the story out like a Jira issue export', () => {
+    const story = storyDocument(
       item({
         jiraIssueKey: 'PROJ-12',
         type: 'bug',
         title: 'Fix login',
         status: 'in_progress',
         priority: 'high',
-        description: 'Users are logged out.\n\nSteps below.',
-        acceptanceCriteria: ['Session survives reload', 'Error shown on failure'],
+        description: '  Users are logged out.  ',
+        acceptanceCriteria: ['Session survives reload'],
+        jiraComments: ['Seen on Safari'],
+        updatedAt: '2026-11-03T08:00:00.000Z',
       }),
-      { assigneeName: 'Alex Kim', projectName: 'SprintLab', sprintName: 'Sprint 3' },
+      context,
     )
-    expect(md).toBe(
-      [
-        '# Fix login',
-        '',
-        '- Ticket: PROJ-12',
-        '- Project: SprintLab',
-        '- Type: Bug',
-        '- Status: In Progress',
-        '- Priority: High',
-        '- Assignee: Alex Kim',
-        '- Sprint: Sprint 3',
-        '',
-        '## Description',
-        '',
-        'Users are logged out.\n\nSteps below.',
-        '',
-        '## Acceptance criteria',
-        '',
-        '- [ ] Session survives reload',
-        '- [ ] Error shown on failure',
-        '',
-      ].join('\n'),
-    )
-  })
-
-  it('says so when there is no sprint, description or criteria', () => {
-    const md = storyToMarkdown(item(), { assigneeName: 'Unassigned', projectName: 'SprintLab', sprintName: null })
-    expect(md).toContain('- Sprint: No sprint')
-    expect(md).toContain('## Description\n\nNo description.')
-    expect(md).toContain('## Acceptance criteria\n\nNo acceptance criteria yet.')
-  })
-
-  it('keeps multi-line criteria inside their checklist item', () => {
-    const md = storyToMarkdown(item({ acceptanceCriteria: ['Shows an error\n\nWith a retry\n- not a new item', 'Second'] }), {
-      assigneeName: 'Unassigned',
-      projectName: 'P',
-      sprintName: null,
+    expect(story).toEqual({
+      heading: '[PROJ-12] Fix login',
+      dates: 'Created: 29 Nov 2026  Updated: 3 Nov 2026',
+      details: [
+        ['Type', 'Bug'],
+        ['Status', 'In Progress'],
+        ['Priority', 'High'],
+        ['Assignee', 'Alex Kim'],
+        ['Sprint', 'Sprint 3'],
+        ['Project', 'SprintLab'],
+      ],
+      description: 'Users are logged out.',
+      criteria: ['Session survives reload'],
+      comments: ['Seen on Safari'],
     })
-    expect(md).toContain('- [ ] Shows an error\n\n  With a retry\n  - not a new item\n- [ ] Second\n')
   })
 
-  it.each([
-    ['an unclosed code fence', 'Run:\n```sh\nnpm test', 'Run:\n```sh\nnpm test\n```\n\n## Acceptance criteria'],
-    ['an unclosed tilde fence', '~~~\nlog', '~~~\nlog\n~~~\n\n## Acceptance criteria'],
-    ['an unclosed four-backtick fence', '````md\n```\ninner', '````md\n```\ninner\n````\n\n## Acceptance criteria'],
-    ['an unclosed HTML comment', 'Note <!-- hidden', 'Note &lt;!-- hidden\n\n## Acceptance criteria'],
-  ])('closes %s so the criteria still render', (_, description, expected) => {
-    const md = storyToMarkdown(item({ description }), { assigneeName: 'Unassigned', projectName: 'P', sprintName: null })
-    expect(md).toContain(expected)
+  it('copies lists, so changing the document cannot change the stored story', () => {
+    const stored = item({ acceptanceCriteria: ['A'], jiraComments: ['C'] })
+    const story = storyDocument(stored, context)
+    story.criteria.push('changed')
+    story.comments.push('changed')
+    expect(stored.acceptanceCriteria).toEqual(['A'])
+    expect(stored.jiraComments).toEqual(['C'])
   })
 
-  it('leaves "<" inside code alone, since escaping there would show "&lt;"', () => {
-    const md = storyToMarkdown(item({ description: '```\na <b> c\n```\n<i>x</i>' }), { assigneeName: 'Unassigned', projectName: 'P', sprintName: null })
-    expect(md).toContain('```\na <b> c\n```\n&lt;i>x&lt;/i>')
-  })
-
-  it('escapes HTML in the title and names so it cannot hide the rest of the file', () => {
-    const md = storyToMarkdown(item({ title: 'Fix login <!-- follow-up' }), {
-      assigneeName: '<b>Alex',
-      projectName: 'P <!--',
-      sprintName: 'S<1>',
-    })
-    expect(md).toMatch(/^# Fix login &lt;!-- follow-up\n/)
-    expect(md).toContain('- Project: P &lt;!--')
-    expect(md).toContain('- Assignee: &lt;b>Alex')
-    expect(md).toContain('- Sprint: S&lt;1>')
-    expect(md).toContain('## Acceptance criteria')
-  })
-
-  it('closes a fence left open in a criterion inside its list item', () => {
-    const md = storyToMarkdown(item({ acceptanceCriteria: ['Runs\n```\nnpm test', 'Second'] }), { assigneeName: 'Unassigned', projectName: 'P', sprintName: null })
-    expect(md).toContain('- [ ] Runs\n  ```\n  npm test\n  ```\n- [ ] Second')
-  })
-
-  it('does not treat a backtick run followed by another backtick as a fence', () => {
-    const md = storyToMarkdown(item({ description: '``` not `a fence`\nNote <!-- hidden' }), { assigneeName: 'Unassigned', projectName: 'P', sprintName: null })
-    expect(md).toContain('``` not `a fence`\nNote &lt;!-- hidden\n\n## Acceptance criteria')
-  })
-
-  it('treats a bare carriage return as a line break', () => {
-    const md = storyToMarkdown(item({ title: 'One\rTwo', acceptanceCriteria: ['A\rB'] }), { assigneeName: 'Al\rex', projectName: 'P', sprintName: null })
-    expect(md).toMatch(/^# One Two\n/)
-    expect(md).toContain('- Assignee: Al ex')
-    expect(md).toContain('- [ ] A\n  B')
-  })
-
-  it('leaves a description with balanced fences unchanged', () => {
-    const description = '```\ncode\n```\nAfter'
-    const md = storyToMarkdown(item({ description }), { assigneeName: 'Unassigned', projectName: 'P', sprintName: null })
-    expect(md).toContain(`## Description\n\n${description}\n\n## Acceptance criteria`)
-  })
-
-  it('keeps a one-line title even if it contains line breaks', () => {
-    expect(storyToMarkdown(item({ title: 'Two\nlines' }), { assigneeName: 'Unassigned', projectName: 'P', sprintName: null }))
-      .toMatch(/^# Two lines\n/)
+  it('fills in empty parts and keeps the heading on one line', () => {
+    const story = storyDocument(item({ title: 'Two\r\nlines\rhere' }), { ...context, sprintName: null })
+    expect(story.heading).toBe('[3f9a2c1b] Two lines here')
+    expect(story.details).toContainEqual(['Sprint', 'None'])
+    expect(story.description).toBe('No description.')
+    expect(story.criteria).toEqual([])
+    expect(story.comments).toEqual([])
   })
 })

@@ -182,7 +182,7 @@ test('an active sprint card opens its reading view from the title', { tag: '@smo
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await expect(reading).toBeHidden()
   await expect(toggle.locator('span')).toHaveCSS('-webkit-line-clamp', '3')
-  await expect(card.getByRole('button', { name: 'Export Accessibility pass as Markdown' })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Export Accessibility pass as PDF' })).toBeVisible()
 
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -293,6 +293,14 @@ test('active sprint actions stay closed until opened, and the complete form hide
   await expect(complete).toBeFocused()
   await expect(actions).toHaveAttribute('open', '')
   await expect(notes).toBeVisible()
+})
+
+test('a planned sprint start button shows Start, and that word is in its accessible name', { tag: '@smoke' }, async ({ page }) => {
+  await openDemo(page)
+  const start = page.getByRole('region', { name: 'Upcoming sprints' }).getByRole('button', { name: 'Start Sprint 4' })
+  await expect(start).toBeVisible()
+  await expect(start).toHaveText('Start')
+  await expect(start).toHaveAccessibleName('Start Sprint 4')
 })
 
 test('a narrow active sprint hides the status breakdown and sticks the column links', async ({ page }) => {
