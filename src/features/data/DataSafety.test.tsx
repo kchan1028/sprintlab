@@ -308,6 +308,23 @@ describe('Jira CSV import', () => {
     })
   })
 
+  it('drops status notices for an item that keeps its status in a completed sprint', async () => {
+    const user = userEvent.setup()
+    const completedItem = { ...current.workItems[0], sprintId: 's1', status: 'done' as const, jiraIssueKey: 'BIKE-53' }
+    saveData({ ...current, sprints: [{ ...current.sprints[0], state: 'completed' }], workItems: [completedItem, ...current.workItems.slice(1)] })
+    renderApp('/data')
+    await user.upload(
+      screen.getByLabelText('Jira CSV file (.csv)'),
+      new File(['Summary,Issue key,Status,Status Category\nFix brakes,BIKE-53,In Review,To Do'], 'issues.csv', { type: 'text/csv' }),
+    )
+    const notices = () => screen.queryByRole('list', { name: 'Statuses placed by Jira’s Status Category' })
+    expect(await screen.findByRole('list', { name: 'Statuses placed by Jira’s Status Category' })).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Destination project'), 'p1')
+    expect(notices()).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Import Jira issues' }))
+    expect(stored().workItems[0].status).toBe('done')
+  })
+
   it('updates legacy Jira items in place and preserves fields omitted on reimport', async () => {
     const user = userEvent.setup()
     const legacy = {

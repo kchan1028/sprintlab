@@ -157,7 +157,8 @@ export function checkJiraCsv(text: string): JiraCheck {
     if (priority >= 0) input.priority = priorities.get(row[priority].trim().toLowerCase()) ?? 'medium'
     const error = validateWorkItem({ ...emptyWorkItemInput(), ...input }).title
     if (error) return { ok: false, message: `Check the summary for ${issueKey}. ${error}` }
-    const mapped = status < 0 ? undefined : jiraStatus(row[status], statusCategory < 0 ? '' : row[statusCategory])
+    const statusName = status < 0 ? '' : row[status]
+    const mapped = status < 0 && statusCategory < 0 ? undefined : jiraStatus(statusName, statusCategory < 0 ? '' : row[statusCategory])
     issues.push({
       key: normalizedKey,
       ...(shortenTitle && description < 0 ? { fullSummary } : {}),
@@ -165,8 +166,8 @@ export function checkJiraCsv(text: string): JiraCheck {
       ...(assignee >= 0 && { assignee: row[assignee].trim() || null }),
       input,
       status: mapped?.status,
-      ...(mapped && !mapped.known && { unmappedStatus: row[status].trim() }),
-      ...(mapped?.conflict && { statusConflict: { name: row[status].trim(), category: row[statusCategory].trim() } }),
+      ...(mapped && !mapped.known && { unmappedStatus: statusName.trim() }),
+      ...(mapped?.conflict && { statusConflict: { name: statusName.trim(), category: row[statusCategory].trim() } }),
     })
   }
   return { ok: true, issues }

@@ -27,8 +27,11 @@ export function JiraImportSection({ announce, confirmation }: {
   const project = data.projects.find((candidate) => candidate.id === projectId)
 
   const plan = preview && project ? planJiraImport(preview.issues, data.workItems, project.id, data.sprints) : null
-  const unmapped = preview ? unmappedStatuses(preview.issues) : []
-  const conflicts = preview ? statusConflicts(preview.issues) : []
+  // Notices describe what the import will do: an update that keeps its status (completed sprint) isn't listed.
+  const keptKeys = new Set(plan?.updated.filter(({ issue, status }) => status !== issue.status).map(({ issue }) => issue.key))
+  const moving = preview ? preview.issues.filter((issue) => !keptKeys.has(issue.key)) : []
+  const unmapped = unmappedStatuses(moving)
+  const conflicts = statusConflicts(moving)
 
   async function readFile(event: ChangeEvent<HTMLInputElement>) {
     const read = ++latestRead.current

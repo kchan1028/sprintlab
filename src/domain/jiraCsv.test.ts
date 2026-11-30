@@ -62,6 +62,15 @@ describe('Jira issue exports', () => {
     expect(jiraStatus('  ')).toEqual({ status: 'backlog', known: true, conflict: false })
   })
 
+  it('uses the Status Category when the export has no Status column', () => {
+    const result = checkJiraCsv('Summary,Issue key,Status Category\nA,BIKE-1,Done\nB,BIKE-2,In Progress\n')
+    if (!result.ok) throw new Error(result.message)
+    expect(result.issues.map(({ status, unmappedStatus }) => ({ status, unmappedStatus }))).toEqual([
+      { status: 'done', unmappedStatus: undefined },
+      { status: 'in_progress', unmappedStatus: undefined },
+    ])
+  })
+
   it('reads the Status Category column and flags statuses it could not place', () => {
     const result = checkJiraCsv(
       'Summary,Issue key,Status,Status Category\n' +
