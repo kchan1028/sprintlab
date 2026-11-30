@@ -978,3 +978,47 @@ dialog h1 { font-size: 1.25rem; margin-top: 0; }
   }
 
 }
+
+.work-view-controls {
+  display: inline-flex;
+  gap: var(--space-1);
+  margin-inline-end: var(--space-2);
+}
+
+.work-view-controls button[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+.work-item-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.work-item-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.work-item-list > li + li { border-top: 1px solid var(--border); }
+.work-item-list-title, .work-item-list-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.work-item-list-title a { font-weight: 600; }
+.work-item-list .item-meta, .work-item-list .badge { margin: 0; }
