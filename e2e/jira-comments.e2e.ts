@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 // @covers src/domain/jiraCsv.ts
 // @covers src/domain/types.ts
@@ -79,8 +79,13 @@ function card(page: Page, title: string) {
   return page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
 }
 
-function commentList(item: Locator) {
-  return item.locator('h5', { hasText: 'Jira comments' }).locator('xpath=following-sibling::ul[1]')
+function commentList(page: Page) {
+  return page.locator('.issue-page-comments')
+}
+
+async function openCard(page: Page, title: string) {
+  await card(page, title).getByRole('link', { name: title, exact: true }).click()
+  await expect(page.locator('.issue-page')).toBeVisible()
 }
 
 test('@smoke a Jira CSV keeps comments off the description and shows them on the card', async ({ page }) => {
@@ -125,47 +130,47 @@ test('@smoke a Jira CSV keeps comments off the description and shows them on the
   }
 
   await page.goto('/projects/p1')
-  const brakes = card(page, 'Fix brakes')
-  const tires = card(page, 'Check tires')
-  const note = card(page, 'Note only')
-  const plain = card(page, 'Plain text')
-  const numeric = card(page, 'Numeric date')
-
-  await brakes.getByText('Details and sprint').click()
-  await expect(brakes.locator('p.item-description')).toContainText('Pad worn')
-  await expect(brakes.locator('p.item-description')).not.toContainText('Replace the pads')
-  await expect(brakes.locator('p.item-description')).not.toContainText('still one comment')
-  await expect(brakes.getByRole('heading', { name: 'Jira comments', level: 5 })).toBeVisible()
-  const brakeComments = commentList(brakes)
+  const description = page.locator('.issue-page-content > .item-description')
+  await openCard(page, 'Fix brakes')
+  await expect(description).toContainText('Pad worn')
+  await expect(description).not.toContainText('Replace the pads')
+  await expect(description).not.toContainText('still one comment')
+  await expect(page.getByRole('heading', { name: 'Jira comments', level: 3 })).toBeVisible()
+  const brakeComments = commentList(page)
   await expect(brakeComments.getByRole('listitem')).toHaveCount(2)
   await expect(brakeComments.getByRole('listitem').nth(0)).toContainText('04/Sep/24 10:15 AM — Jane Doe')
   await expect(brakeComments.getByRole('listitem').nth(0)).toContainText('Replace the pads')
   await expect(brakeComments.getByRole('listitem').nth(1)).toContainText('05/Sep/24 9:00 AM — 712020:abc')
   await expect(brakeComments.getByRole('listitem').nth(1)).toContainText('Second; still one comment')
 
-  await tires.getByText('Details and sprint').click()
-  await expect(tires.locator('h5', { hasText: 'Jira comments' })).toHaveCount(0)
-  await expect(tires.locator('p.item-description')).toHaveText('Jira issue BIKE-2')
+  await page.getByRole('link', { name: 'Back to board' }).click()
+  await openCard(page, 'Check tires')
+  await expect(page.getByRole('heading', { name: 'Jira comments' })).toHaveCount(0)
+  await expect(description).toHaveText('Jira issue BIKE-2')
 
-  await note.getByText('Details and sprint').click()
-  await expect(commentList(note).getByRole('listitem')).toHaveText('Just a note')
-  await expect(note.locator('p.item-description')).not.toContainText('Just a note')
+  await page.getByRole('link', { name: 'Back to board' }).click()
+  await openCard(page, 'Note only')
+  await expect(commentList(page).getByRole('listitem')).toHaveText('Just a note')
+  await expect(description).not.toContainText('Just a note')
 
-  await plain.getByText('Details and sprint').click()
-  await expect(commentList(plain).getByRole('listitem')).toHaveCount(1)
-  await expect(commentList(plain).getByRole('listitem')).toHaveText('Check brakes; inspect pads; replace cable')
-  await expect(plain.locator('p.item-description')).not.toContainText('inspect pads')
+  await page.getByRole('link', { name: 'Back to board' }).click()
+  await openCard(page, 'Plain text')
+  await expect(commentList(page).getByRole('listitem')).toHaveCount(1)
+  await expect(commentList(page).getByRole('listitem')).toHaveText('Check brakes; inspect pads; replace cable')
+  await expect(description).not.toContainText('inspect pads')
 
-  await numeric.getByText('Details and sprint').click()
-  await expect(commentList(numeric).getByRole('listitem')).toContainText('29/10/22 21:40 PM — admin')
-  await expect(commentList(numeric).getByRole('listitem')).toContainText('Import comment')
+  await page.getByRole('link', { name: 'Back to board' }).click()
+  await openCard(page, 'Numeric date')
+  await expect(commentList(page).getByRole('listitem')).toContainText('29/10/22 21:40 PM — admin')
+  await expect(commentList(page).getByRole('listitem')).toContainText('Import comment')
 
+  await page.getByRole('link', { name: 'Back to board' }).click()
+  await openCard(page, 'Fix brakes')
   await page.reload()
-  const reloaded = card(page, 'Fix brakes')
-  await reloaded.getByText('Details and sprint').click()
-  await expect(commentList(reloaded).getByRole('listitem')).toHaveCount(2)
-  await expect(commentList(reloaded).getByRole('listitem').nth(1)).toContainText('Second; still one comment')
-  await expect(card(page, 'Check tires').locator('h5', { hasText: 'Jira comments' })).toHaveCount(0)
+  await expect(commentList(page).getByRole('listitem')).toHaveCount(2)
+  await expect(commentList(page).getByRole('listitem').nth(1)).toContainText('Second; still one comment')
+  await page.getByRole('link', { name: 'Back to board' }).click()
+  await expect(card(page, 'Check tires').getByRole('heading', { name: 'Jira comments' })).toHaveCount(0)
 })
 
 test('@smoke reimport replaces Jira comments, keeps them when the column is absent, and clears a blank column', async ({ page }) => {
@@ -224,16 +229,15 @@ test('@smoke reimport replaces Jira comments, keeps them when the column is abse
   expect(JSON.stringify(first?.jiraComments)).not.toContain('Old comment')
 
   await page.goto('/projects/p1')
-  const updated = card(page, 'Fix brakes')
-  await updated.getByRole('button', { name: 'Fix brakes', exact: true }).click()
-  await expect(updated.getByLabel('Sprint for Fix brakes')).toHaveValue('s1')
-  await expect(updated.getByText('Stops safely')).toBeVisible()
-  const description = updated.locator('p.item-description')
+  await openCard(page, 'Fix brakes')
+  await expect(page.getByLabel('Sprint', { exact: true })).toHaveValue('s1')
+  await expect(page.getByText('Stops safely')).toBeVisible()
+  const description = page.locator('.issue-page-content > .item-description')
   await expect(description).toContainText('Keep my notes')
   await expect(description).toContainText('Old text')
   await expect(description).not.toContainText('Looks good')
   await expect(description).not.toContainText('Second comment')
-  const comments = commentList(updated)
+  const comments = commentList(page)
   await expect(comments.getByRole('listitem')).toHaveCount(2)
   await expect(comments.getByRole('listitem').nth(0)).toContainText('01/Jan/24 9:00 AM')
   await expect(comments.getByRole('listitem').nth(0)).toContainText('Looks good')
@@ -273,13 +277,12 @@ test('@smoke reimport replaces Jira comments, keeps them when the column is abse
   })
 
   await page.goto('/projects/p1')
-  const afterClear = card(page, 'Fix brakes')
-  await afterClear.getByRole('button', { name: 'Fix brakes', exact: true }).click()
-  await expect(afterClear.locator('h5', { hasText: 'Jira comments' })).toHaveCount(0)
-  await expect(afterClear.locator('p.item-description')).toContainText('Keep my notes')
-  await expect(afterClear.locator('p.item-description')).toContainText('Old text')
-  await expect(afterClear.getByText('Stops safely')).toBeVisible()
-  await expect(afterClear.getByText('Shorter')).toHaveCount(0)
+  await openCard(page, 'Fix brakes')
+  await expect(page.getByRole('heading', { name: 'Jira comments' })).toHaveCount(0)
+  await expect(page.locator('.issue-page-content > .item-description')).toContainText('Keep my notes')
+  await expect(page.locator('.issue-page-content > .item-description')).toContainText('Old text')
+  await expect(page.getByText('Stops safely')).toBeVisible()
+  await expect(page.getByText('Shorter')).toHaveCount(0)
 })
 
 test('a saved blank Jira comment is refused and left untouched', async ({ page }) => {

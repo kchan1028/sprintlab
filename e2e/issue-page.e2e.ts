@@ -109,7 +109,7 @@ test('the issue page lays work beside its details and stacks them on a phone', {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/projects/p1')
 
-  await card(page, 'Fix brakes').getByRole('link', { name: 'View issue Fix brakes' }).click()
+  await card(page, 'Fix brakes').getByRole('link', { name: 'Fix brakes', exact: true }).click()
   await expect(page).toHaveURL(/\/projects\/p1\/issues\/w-rich$/)
   await expect(page).toHaveTitle('Fix brakes · SprintLab')
   const issue = page.locator('.issue-page')
@@ -120,7 +120,8 @@ test('the issue page lays work beside its details and stacks them on a phone', {
   await expect(issue.locator('.issue-page-comments li')).toHaveText(['Check the pads before the ride.'])
 
   const details = issue.getByRole('complementary', { name: 'Issue details' })
-  await expect(details.getByRole('definition')).toHaveText(['Bug', 'Critical', 'Sam', 'Alex', 'Sprint 1'])
+  await expect(details.getByRole('definition')).toHaveText(['Bug', 'Critical', 'Sam', 'Alex'])
+  await expect(issue.getByLabel('Sprint', { exact: true }).locator('option:checked')).toHaveText('Sprint 1 (Active)')
   const contentBox = await issue.locator('.issue-page-content').boundingBox()
   const detailsBox = await issue.locator('.issue-page-details').boundingBox()
   expect(contentBox).not.toBeNull()
@@ -140,7 +141,7 @@ test('the issue page lays work beside its details and stacks them on a phone', {
 
   await issue.getByRole('link', { name: 'Back to board' }).click()
   await expect(page).toHaveURL(/\/projects\/p1$/)
-  await expect(card(page, 'Fix brakes').getByRole('button', { name: 'Fix brakes', exact: true })).toBeVisible()
+  await expect(card(page, 'Fix brakes').getByRole('link', { name: 'Fix brakes', exact: true })).toBeVisible()
 })
 
 test('an issue with nothing filled in says what is missing', async ({ page }) => {
@@ -157,8 +158,8 @@ test('an issue with nothing filled in says what is missing', async ({ page }) =>
     'Story',
     'Low',
     'Unknown assignee',
-    'No sprint assigned',
   ])
+  await expect(issue.getByLabel('Sprint', { exact: true }).locator('option:checked')).toHaveText('No sprint')
 })
 
 test('editing an issue on its page can be cancelled, and a saved change stays after reload', async ({ page }) => {
@@ -223,63 +224,60 @@ test('a missing issue sends the reader back to the board or the project list', a
   await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible()
 })
 
-test('editing in the active sprint locks the board and stays in the inspector', { tag: '@smoke' }, async ({ page }) => {
+test('editing on the issue page disables status and sprint until cancel or save', { tag: '@smoke' }, async ({ page }) => {
   await seed(page)
   await page.goto('/projects/p1')
 
   const title = 'Fix brakes'
-  const itemCard = card(page, title)
-  await itemCard.getByRole('button', { name: `Edit ${title}`, exact: true }).click()
+  await card(page, title).getByRole('link', { name: title, exact: true }).click()
+  await expect(page).toHaveURL(/\/projects\/p1\/issues\/w-rich$/)
 
-  const inspector = page.locator('.issue-inspector:visible')
-  const form = inspector.getByRole('form', { name: `Edit ${title}`, exact: true })
+  const issue = page.locator('.issue-page')
+  const status = issue.getByLabel('Status', { exact: true })
+  const sprint = issue.getByLabel('Sprint', { exact: true })
+  await issue.getByRole('button', { name: 'Edit issue', exact: true }).click()
+  const form = issue.getByRole('form', { name: 'Edit issue', exact: true })
   await expect(form).toBeVisible()
-  await expect(inspector.locator('.issue-inspector-title')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'New work item' })).toBeDisabled()
-  await expect(page.getByLabel('Show', { exact: true })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Show all' })).toBeDisabled()
-  await expect(itemCard.getByRole('button', { name: title, exact: true })).toBeDisabled()
-  await expect(itemCard.getByLabel(`Status of ${title}`)).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Edit Local only' })).toBeDisabled()
+  await expect(status).toBeDisabled()
+  await expect(sprint).toBeDisabled()
+  await expect(issue.getByRole('button', { name: `Export ${title} as PDF` })).toBeVisible()
 
   await form.getByLabel('Title (required)').fill('Discard this change')
   await form.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(inspector).toHaveCount(0)
-  await expect(itemCard.getByRole('button', { name: `Edit ${title}`, exact: true })).toBeFocused()
+  await expect(issue.getByRole('button', { name: 'Edit issue', exact: true })).toBeFocused()
+  await expect(status).toBeEnabled()
+  await expect(sprint).toBeEnabled()
+  await expect(issue.getByRole('heading', { name: title, exact: true })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Back to board' }).click()
   await expect(page.getByRole('button', { name: 'New work item' })).toBeEnabled()
   await expect(page.getByLabel('Show', { exact: true })).toBeEnabled()
-  await expect(page.getByRole('button', { name: 'Show all' })).toBeEnabled()
-  await expect(itemCard.getByRole('button', { name: title, exact: true })).toBeEnabled()
-  await expect(page.getByRole('button', { name: title, exact: true })).toHaveCount(1)
-
-  await itemCard.getByRole('button', { name: title, exact: true }).click()
-  await inspector.getByRole('link', { name: 'Full issue page' }).click()
-  await expect(page).toHaveURL(/\/projects\/p1\/issues\/w-rich$/)
-  await expect(page.getByRole('heading', { name: title, exact: true })).toBeFocused()
+  await expect(card(page, title).getByLabel(`Status of ${title}`)).toBeEnabled()
+  await expect(card(page, 'Local only').getByRole('link', { name: 'Local only', exact: true })).toBeEnabled()
 })
 
-test('editing outside the active sprint stays above the board and the issue link keeps the filter', async ({ page }) => {
+test('the issue link keeps the all-items filter on the way back to the board', async ({ page }) => {
   await seed(page)
   await page.goto('/projects/p1?sprint=all')
 
-  await page.getByRole('button', { name: 'Edit Fix brakes' }).click()
-  await expect(page.locator('.issue-inspector')).toHaveCount(0)
-  const form = page.getByRole('form', { name: 'Edit Fix brakes', exact: true })
-  await expect(form).toBeVisible()
-  await expect(page.getByRole('button', { name: 'New work item' })).toHaveCount(0)
-  await expect(page.getByLabel('Show', { exact: true })).toBeEnabled()
-  await expect(page.getByRole('button', { name: 'Back to Sprint 1' })).toBeEnabled()
+  const itemCard = card(page, 'Fix brakes')
+  await itemCard.getByLabel('Status of Fix brakes').click()
+  await expect(page).toHaveURL(/\/projects\/p1\?sprint=all$/)
+  await expect(page.locator('.issue-page')).toHaveCount(0)
 
+  await itemCard.getByRole('link', { name: 'Fix brakes', exact: true }).click()
+  await expect(page).toHaveURL(/\/projects\/p1\/issues\/w-rich\?sprint=all/)
+  const form = page.getByRole('form', { name: 'Edit issue', exact: true })
+  await page.getByRole('button', { name: 'Edit issue', exact: true }).click()
+  await expect(form).toBeVisible()
   await form.getByLabel('Title (required)').fill('Discard this change')
   await form.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Edit Fix brakes' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Edit issue', exact: true })).toBeFocused()
   await expect(page.getByRole('heading', { name: 'Fix brakes', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'New work item' })).toBeEnabled()
 
-  await card(page, 'Fix brakes').getByRole('link', { name: 'View issue Fix brakes' }).click()
-  await expect(page).toHaveURL(/\/projects\/p1\/issues\/w-rich\?sprint=all/)
   await page.getByRole('link', { name: 'Back to board' }).click()
   await expect(page.getByLabel('Show', { exact: true })).toHaveValue('all')
+  await expect(page.getByRole('button', { name: 'New work item' })).toBeEnabled()
   await expect(card(page, 'Fix brakes')).toBeVisible()
   await expect(card(page, 'Loose bolt')).toBeVisible()
 })

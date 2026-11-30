@@ -65,8 +65,10 @@ test('@smoke the board shows a Jira issue key on an imported card and omits it o
   await expect(imported.getByText('Jira issue: BIKE-53', { exact: true })).toBeVisible()
   await expect(local.getByText(/Jira issue:/)).toHaveCount(0)
 
-  await local.getByText('Details and sprint').click()
-  await expect(local.getByText('Jira issue BIKE-99', { exact: true })).toBeVisible()
+  await local.getByRole('link', { name: 'Local only', exact: true }).click()
+  await expect(page.locator('.issue-page-content > .item-description')).toHaveText('Jira issue BIKE-99')
+  await expect(page.locator('.issue-page-header .item-meta')).toHaveText(/Bike calculator$/)
+  await page.getByRole('link', { name: 'Back to board' }).click()
   await expect(local.getByText(/Jira issue:/)).toHaveCount(0)
 
   await imported.getByLabel('Status of Fix brakes').selectOption('ready')
@@ -79,9 +81,11 @@ test('@smoke the board shows a Jira issue key on an imported card and omits it o
   await expect(card(page, /^Ready/, 'Fix brakes').getByText('Jira issue: BIKE-53', { exact: true })).toBeVisible()
   await expect(card(page, /^Ready/, 'Local only').getByText(/Jira issue:/)).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Edit Fix brakes' }).click()
+  await card(page, /^Ready/, 'Fix brakes').getByRole('link', { name: 'Fix brakes', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit issue', exact: true }).click()
   await page.getByLabel('Title (required)').fill('Fix front brakes')
   await page.getByRole('button', { name: 'Save changes' }).click()
+  await page.getByRole('link', { name: 'Back to board' }).click()
   const renamed = card(page, /^Ready/, 'Fix front brakes')
   await expect(renamed.getByText('Jira issue: BIKE-53', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Fix brakes', exact: true })).toHaveCount(0)

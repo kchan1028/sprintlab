@@ -123,7 +123,7 @@ function itemIn(items: StoredItem[], projectId: string, key: string) {
 async function openImportedIssue(page: Page) {
   await page.goto('/projects/p1')
   const card = page.getByRole('region', { name: /^Backlog/ }).getByRole('listitem').filter({ hasText: TITLE })
-  await card.getByRole('link', { name: `View issue ${TITLE}` }).click()
+  await card.getByRole('link', { name: TITLE, exact: true }).click()
   await expect(page).toHaveURL(/\/projects\/p1\/issues\/[^/]+$/)
   await expect(page.getByRole('heading', { name: TITLE, exact: true })).toBeVisible()
 }
