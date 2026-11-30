@@ -1,4 +1,4 @@
-import { useState, type RefObject } from 'react'
+import { useRef, useState, type RefObject } from 'react'
 import type { Assignee, Sprint, Status, WorkItem } from '../../domain/types'
 import { SPRINT_STATE_LABELS } from '../../domain/sprint'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, TYPE_LABELS } from '../../domain/workItem'
@@ -47,15 +47,22 @@ export function Board({
   onExport,
   editButtonRef,
 }: BoardProps) {
-  const [expandedItems, setExpandedItems] = useState<Set<string>>(() => new Set())
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
+  const focusIssueHeading = useRef<string | null>(null)
+  const focusIssueStatus = useRef<string | null>(null)
+  const orderedItems = activeSprintView
+    ? STATUSES.flatMap((status) => items.filter((item) => item.status === status))
+    : []
+  const selectedIndex = orderedItems.findIndex((item) => item.id === selectedItemId)
 
-  function toggleItem(itemId: string) {
-    setExpandedItems((previous) => {
-      const next = new Set(previous)
-      if (next.has(itemId)) next.delete(itemId)
-      else next.add(itemId)
-      return next
-    })
+  function openIssue(itemId: string) {
+    focusIssueHeading.current = itemId
+    setSelectedItemId(itemId)
+  }
+
+  function closeIssue(itemId: string) {
+    setSelectedItemId(null)
+    document.getElementById(`issue-trigger-${itemId}`)?.focus()
   }
 
   const assigneeNames = new Map(assignees.map((person) => [person.id, person.name]))
@@ -87,7 +94,7 @@ export function Board({
                   const current = sprints.find((s) => s.id === item.sprintId)
                   const showCurrentCompleted = current?.state === 'completed'
                   const detailsId = `item-details-${item.id}`
-                  const expanded = expandedItems.has(item.id)
+                  const expanded = item.id === selectedItemId
                   const assignment = (
                     <div className="card-assignment">
                       <label className="card-control-label" htmlFor={sprintSelectId}>
@@ -96,7 +103,10 @@ export function Board({
                       <select
                         id={sprintSelectId}
                         value={item.sprintId ?? ''}
-                        onChange={(e) => onAssign(item, e.target.value || null)}
+                        onChange={(e) => {
+                          setSelectedItemId(null)
+                          onAssign(item, e.target.value || null)
+                        }}
                       >
                         <option value="">No sprint</option>
                         {showCurrentCompleted && current && (
@@ -144,10 +154,11 @@ export function Board({
                         {activeSprintView ? (
                           <button
                             type="button"
+                            id={`issue-trigger-${item.id}`}
                             className="item-title-button"
                             aria-expanded={expanded}
                             aria-controls={detailsId}
-                            onClick={() => toggleItem(item.id)}
+                            onClick={() => expanded ? closeIssue(item.id) : openIssue(item.id)}
                           >
                             <span>{item.title}</span>
                           </button>
@@ -165,14 +176,14 @@ export function Board({
                       {item.jiraAssignee !== undefined && <p className="item-meta">Jira assignee: {item.jiraAssignee ?? 'Unassigned'}</p>}
                       {!activeSprintView && <p className="card-sprint">{current ? `Sprint: ${current.name}` : 'No sprint assigned'}</p>}
                       <div className="card-actions">
-                        {moveFeedback?.itemId === item.id && <p className="move-feedback">{moveFeedback.message}</p>}
+                        {!expanded && moveFeedback?.itemId === item.id && <p className="move-feedback">{moveFeedback.message}</p>}
                         <label className="visually-hidden" htmlFor={selectId}>Status of {item.title}</label>
                         <select
                           id={selectId}
                           value={item.status}
                           onChange={(e) => onMove(item, e.target.value as Status)}
                           ref={(el) => {
-                            if (el && pendingFocus.current === item.id) {
+                            if (el && pendingFocus.current === item.id && focusIssueStatus.current !== item.id) {
                               if (activeSprintView) {
                                 el.focus({ preventScroll: true })
                                 el.parentElement?.scrollIntoView?.({ block: 'nearest' })
@@ -204,9 +215,88 @@ export function Board({
                         </button>
                       </div>
                       {activeSprintView ? (
-                        <div id={detailsId} className="item-details item-reading" hidden={!expanded}>
+                        <aside
+                          id={detailsId}
+                          className="item-details item-reading issue-inspector"
+                          aria-labelledby={`issue-heading-${item.id}`}
+                          hidden={!expanded}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape' && !e.defaultPrevented) {
+                              e.stopPropagation()
+                              closeIssue(item.id)
+                            }
+                          }}
+                        >
+                          {expanded && (
+                            <>
+                              <div className="issue-inspector-header">
+                                <div className="issue-inspector-nav">
+                                  <button
+                                    type="button"
+                                    disabled={selectedIndex <= 0}
+                                    onClick={() => openIssue(orderedItems[selectedIndex - 1].id)}
+                                  >
+                                    Previous
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={selectedIndex >= orderedItems.length - 1}
+                                    onClick={() => openIssue(orderedItems[selectedIndex + 1].id)}
+                                  >
+                                    Next
+                                  </button>
+                                  <button type="button" onClick={() => closeIssue(item.id)}>Close</button>
+                                </div>
+                                {item.jiraIssueKey && <p className="item-meta">{item.jiraIssueKey}</p>}
+                                <p
+                                  className="issue-inspector-title"
+                                  id={`issue-heading-${item.id}`}
+                                  tabIndex={-1}
+                                  ref={(element) => {
+                                    if (element && focusIssueHeading.current === item.id) {
+                                      element.focus()
+                                      focusIssueHeading.current = null
+                                    }
+                                  }}
+                                >
+                                  {item.title}
+                                </p>
+                                <div className="issue-inspector-status">
+                                  <label htmlFor={`issue-status-${item.id}`}>Issue status</label>
+                                  <select
+                                    id={`issue-status-${item.id}`}
+                                    value={item.status}
+                                    onChange={(e) => {
+                                      focusIssueStatus.current = item.id
+                                      onMove(item, e.target.value as Status)
+                                    }}
+                                    ref={(element) => {
+                                      if (element && focusIssueStatus.current === item.id && pendingFocus.current === item.id) {
+                                        element.focus()
+                                        focusIssueStatus.current = null
+                                        pendingFocus.current = null
+                                      }
+                                    }}
+                                  >
+                                    {STATUSES.map((status) => (
+                                      <option key={status} value={status}>{STATUS_LABELS[status]}</option>
+                                    ))}
+                                  </select>
+                                  {canEdit && (
+                                    <button type="button" onClick={() => {
+                                      setSelectedItemId(null)
+                                      onEdit(item)
+                                    }}>
+                                      Edit issue
+                                    </button>
+                                  )}
+                                </div>
+                                {moveFeedback?.itemId === item.id && <p className="move-feedback">{moveFeedback.message}</p>}
+                              </div>
+                            </>
+                          )}
                           {itemDetails}
-                        </div>
+                        </aside>
                       ) : (
                         <details className="item-details">
                           <summary>Details and sprint</summary>
