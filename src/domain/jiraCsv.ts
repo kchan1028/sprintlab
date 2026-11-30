@@ -1,8 +1,9 @@
-import type { BuiltInStatus, Priority } from './types'
+import type { BuiltInStatus, JiraField, Priority } from './types'
 import { STATUS_LABELS, emptyWorkItemInput, validateWorkItem, WORK_ITEM_TITLE_MAX, type WorkItemInput } from './workItem'
 
 export interface JiraIssue {
   key: string
+  fields: JiraField[]
   input: Pick<WorkItemInput, 'title'> & Partial<Pick<WorkItemInput, 'type' | 'description' | 'priority'>>
   fullSummary?: string
   /** Present when the CSV has Comment columns, including an empty list when every cell is blank. */
@@ -218,6 +219,7 @@ export function checkJiraCsv(text: string): JiraCheck {
     const mapped = status < 0 && statusCategory < 0 ? undefined : jiraStatus(statusName, statusCategory < 0 ? '' : row[statusCategory])
     issues.push({
       key: normalizedKey,
+      fields: header.map((name, column) => ({ name, value: row[column] })),
       ...(shortenTitle && description < 0 ? { fullSummary } : {}),
       ...(commentText !== undefined && { comments: commentText }),
       ...(criteriaText !== undefined && { acceptanceCriteria: criteriaText }),

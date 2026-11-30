@@ -75,6 +75,7 @@ interface WorkItem {
   type: 'story' | 'bug';
   title: string;           // required
   description: string;
+  jiraFields?: { name: string; value: string }[]; // Original CSV columns, including duplicates and empty cells
   jiraComments?: string[]; // present when a Jira CSV included Comment columns
   priority: Priority;
   acceptanceCriteria: string[]; // replaced when a Jira CSV includes an Acceptance Criteria column

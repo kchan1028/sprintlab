@@ -184,6 +184,51 @@ describe('Jira CSV import', () => {
     { type: 'text/csv' },
   )
 
+  it('persists custom and repeated Jira fields through reimport and displays them on the issue page', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderApp('/data')
+    const input = screen.getByLabelText('Jira CSV file (.csv)')
+    const confirm = () => user.click(screen.getByRole('button', { name: 'Import Jira issues' }))
+
+    await user.upload(input, new File([
+      'Summary,Issue key,Labels,Labels,Custom field (Risk),Reporter\n' +
+      'Import all fields,BIKE-88,frontend,urgent,"Requires review\nBefore rollout",Avery',
+    ], 'jira.csv'))
+    await user.selectOptions(await screen.findByLabelText('Destination project'), 'p1')
+    await confirm()
+
+    const imported = stored().workItems.find((item) => item.jiraIssueKey === 'BIKE-88')!
+    expect(imported.jiraFields).toEqual([
+      { name: 'Summary', value: 'Import all fields' },
+      { name: 'Issue key', value: 'BIKE-88' },
+      { name: 'Labels', value: 'frontend' },
+      { name: 'Labels', value: 'urgent' },
+      { name: 'Custom field (Risk)', value: 'Requires review\nBefore rollout' },
+      { name: 'Reporter', value: 'Avery' },
+    ])
+
+    await user.upload(input, new File([
+      'Summary,Issue key,Labels,Reporter\nImport all fields,BIKE-88,backend,',
+    ], 'jira.csv'))
+    await screen.findByRole('heading', { name: /ready to import/ })
+    await confirm()
+    expect(stored().workItems.find((item) => item.id === imported.id)?.jiraFields).toEqual([
+      { name: 'Summary', value: 'Import all fields' },
+      { name: 'Issue key', value: 'BIKE-88' },
+      { name: 'Labels', value: 'backend' },
+      { name: 'Reporter', value: '' },
+      { name: 'Custom field (Risk)', value: 'Requires review\nBefore rollout' },
+    ])
+
+    unmount()
+    renderApp(`/projects/p1/issues/${imported.id}`)
+    const jiraFields = screen.getByText('Jira fields')
+    await user.click(jiraFields)
+    expect(screen.getByText('Custom field (Risk)')).toBeVisible()
+    expect(screen.getByText('Requires review Before rollout')).toBeVisible()
+    expect(screen.getByText('backend')).toBeVisible()
+  })
+
   it('keeps SprintLab and Jira assignees independently on reimport', async () => {
     const user = userEvent.setup()
     renderApp('/data')
@@ -330,6 +375,11 @@ describe('Jira CSV import', () => {
     await user.click(screen.getByRole('button', { name: 'Import Jira issues' }))
     expect(stored().workItems[0]).toEqual({
       ...completedItem, title: 'Fix brakes', updatedAt: expect.any(String),
+      jiraFields: [
+        { name: 'Summary', value: 'Fix brakes' },
+        { name: 'Issue key', value: 'BIKE-53' },
+        { name: 'Status', value: 'In Progress' },
+      ],
     })
   })
 
@@ -374,6 +424,12 @@ describe('Jira CSV import', () => {
     expect(imported.workItems[0]).toEqual({
       ...legacy,
       jiraIssueKey: 'BIKE-53', title: 'Fix brakes', description: 'Jira issue bike-53\n\nNew text',
+      jiraFields: [
+        { name: 'Summary', value: 'Fix brakes' },
+        { name: 'Issue key', value: 'bike-53' },
+        { name: 'Description', value: 'New text' },
+        { name: 'Status', value: 'Done' },
+      ],
       status: 'done', updatedAt: expect.any(String),
     })
     expect(imported.workItems[2]).toEqual(otherProject)
@@ -384,6 +440,12 @@ describe('Jira CSV import', () => {
     expect(stored().workItems).toHaveLength(4)
     expect(stored().workItems[0]).toEqual({
       ...imported.workItems[0], title: 'Retest brakes', updatedAt: expect.any(String),
+      jiraFields: [
+        { name: 'Summary', value: 'Retest brakes' },
+        { name: 'Issue key', value: 'BIKE-53' },
+        { name: 'Description', value: 'New text' },
+        { name: 'Status', value: 'Done' },
+      ],
     })
   })
 

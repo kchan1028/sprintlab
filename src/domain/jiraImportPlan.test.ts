@@ -4,7 +4,7 @@ import { createSprint } from './sprint'
 import type { SprintState } from './types'
 import { createWorkItem, emptyWorkItemInput } from './workItem'
 
-const issue = { key: 'BIKE-1', input: { title: 'Fix brakes' } }
+const issue = { key: 'BIKE-1', fields: [], input: { title: 'Fix brakes' } }
 const item = createWorkItem({
   ...emptyWorkItemInput(),
   title: 'Old summary',

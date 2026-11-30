@@ -1064,6 +1064,12 @@ button.item-title-button {
   margin: 0 0 var(--space-3);
 }
 
+.issue-page-jira-fields {
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
 .issue-page-comments {
   list-style: none;
   padding: 0;
