@@ -232,6 +232,30 @@ describe('Jira CSV import', () => {
     expect(stored()).toEqual(current)
   })
 
+  it('imports each Jira status to the matching column and names any it could not place', async () => {
+    const user = userEvent.setup()
+    renderApp('/data')
+    await user.upload(
+      screen.getByLabelText('Jira CSV file (.csv)'),
+      new File([
+        'Summary,Issue key,Status,Status Category\n' +
+        'Review it,BIKE-61,Code Review,In Progress\n' +
+        'Custom flow,BIKE-62,Waiting on vendor,In Progress\n' +
+        'Fresh,BIKE-63,To Do,To Do\n' +
+        'Odd one,BIKE-64,Mystery,\n' +
+        'Odd flow,BIKE-65,In Review,To Do\n',
+      ], 'statuses.csv', { type: 'text/csv' }),
+    )
+    expect(await screen.findByText(/doesn’t recognise the Jira status “Mystery”, so those issues will be imported to Backlog/)).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Statuses placed by Jira’s Status Category' })).toHaveTextContent('“In Review” is in Jira’s To Do category, so it will be imported to Backlog.')
+    await user.selectOptions(screen.getByLabelText('Destination project'), 'p2')
+    await user.click(screen.getByRole('button', { name: 'Import Jira issues' }))
+    const imported = Object.fromEntries(
+      (stored() as typeof current).workItems.filter((item) => item.projectId === 'p2').map((item) => [item.title, item.status]),
+    )
+    expect(imported).toMatchObject({ 'Review it': 'review', 'Custom flow': 'in_progress', Fresh: 'backlog', 'Odd one': 'backlog', 'Odd flow': 'backlog' })
+  })
+
   it('previews and appends items only to the selected project after confirmation', async () => {
     const user = userEvent.setup()
     renderApp('/data')
@@ -282,6 +306,23 @@ describe('Jira CSV import', () => {
     expect(stored().workItems[0]).toEqual({
       ...completedItem, title: 'Fix brakes', updatedAt: expect.any(String),
     })
+  })
+
+  it('drops status notices for an item that keeps its status in a completed sprint', async () => {
+    const user = userEvent.setup()
+    const completedItem = { ...current.workItems[0], sprintId: 's1', status: 'done' as const, jiraIssueKey: 'BIKE-53' }
+    saveData({ ...current, sprints: [{ ...current.sprints[0], state: 'completed' }], workItems: [completedItem, ...current.workItems.slice(1)] })
+    renderApp('/data')
+    await user.upload(
+      screen.getByLabelText('Jira CSV file (.csv)'),
+      new File(['Summary,Issue key,Status,Status Category\nFix brakes,BIKE-53,In Review,To Do'], 'issues.csv', { type: 'text/csv' }),
+    )
+    const notices = () => screen.queryByRole('list', { name: 'Statuses placed by Jira’s Status Category' })
+    expect(await screen.findByRole('list', { name: 'Statuses placed by Jira’s Status Category' })).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Destination project'), 'p1')
+    expect(notices()).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Import Jira issues' }))
+    expect(stored().workItems[0].status).toBe('done')
   })
 
   it('updates legacy Jira items in place and preserves fields omitted on reimport', async () => {

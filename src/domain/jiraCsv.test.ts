@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkJiraCsv, jiraImportDescription } from './jiraCsv'
+import { checkJiraCsv, jiraImportDescription, jiraStatus } from './jiraCsv'
 import { WORK_ITEM_TITLE_MAX } from './workItem'
 
 describe('Jira issue exports', () => {
@@ -29,9 +29,63 @@ describe('Jira issue exports', () => {
             priority: 'medium', type: 'story',
           },
           status: 'backlog',
+          unmappedStatus: 'Custom',
         },
       ],
     })
+  })
+
+  it.each([
+    ['To Do', 'backlog'], ['Reopened', 'backlog'],
+    ['Selected for Development', 'ready'],
+    ['In Progress', 'in_progress'], ['Blocked', 'in_progress'],
+    ['Code Review', 'review'], ['QA', 'review'], ['In Testing', 'review'],
+    ['Done', 'done'], ['Closed', 'done'], ["Won't Do", 'done'],
+  ] as const)('maps the Jira status %j to %s', (name, status) => {
+    expect(jiraStatus(name)).toEqual({ status, known: true, conflict: false })
+  })
+
+  it('lets the Status Category win when a known name disagrees with it, and refine it when they agree', () => {
+    expect(jiraStatus('Approved', 'Done')).toEqual({ status: 'done', known: true, conflict: true })
+    expect(jiraStatus('On Hold', 'In Progress')).toEqual({ status: 'in_progress', known: true, conflict: true })
+    expect(jiraStatus('In Review', 'To Do')).toEqual({ status: 'backlog', known: true, conflict: true })
+    expect(jiraStatus('Code Review', 'In Progress')).toEqual({ status: 'review', known: true, conflict: false })
+    expect(jiraStatus('Selected for Development', 'To Do')).toEqual({ status: 'ready', known: true, conflict: false })
+    expect(jiraStatus('Done', 'Done')).toEqual({ status: 'done', known: true, conflict: false })
+  })
+
+  it('falls back to the Status Category for custom statuses, then to Backlog', () => {
+    expect(jiraStatus('Waiting on vendor', 'In Progress')).toEqual({ status: 'in_progress', known: true, conflict: false })
+    expect(jiraStatus('Shipped to prod', 'Done')).toEqual({ status: 'done', known: true, conflict: false })
+    expect(jiraStatus('Triage', 'To Do')).toEqual({ status: 'backlog', known: true, conflict: false })
+    expect(jiraStatus('Triage')).toEqual({ status: 'backlog', known: false, conflict: false })
+    expect(jiraStatus('  ')).toEqual({ status: 'backlog', known: true, conflict: false })
+  })
+
+  it('uses the Status Category when the export has no Status column', () => {
+    const result = checkJiraCsv('Summary,Issue key,Status Category\nA,BIKE-1,Done\nB,BIKE-2,In Progress\n')
+    if (!result.ok) throw new Error(result.message)
+    expect(result.issues.map(({ status, unmappedStatus }) => ({ status, unmappedStatus }))).toEqual([
+      { status: 'done', unmappedStatus: undefined },
+      { status: 'in_progress', unmappedStatus: undefined },
+    ])
+  })
+
+  it('reads the Status Category column and flags statuses it could not place', () => {
+    const result = checkJiraCsv(
+      'Summary,Issue key,Status,Status Category\n' +
+      'A,BIKE-1,Waiting on vendor,In Progress\n' +
+      'B,BIKE-2,Code Review,In Progress\n' +
+      'C,BIKE-3,Mystery,\n' +
+      'D,BIKE-4,In Review,To Do\n',
+    )
+    if (!result.ok) throw new Error(result.message)
+    expect(result.issues.map(({ key, status, unmappedStatus, statusConflict }) => ({ key, status, unmappedStatus, statusConflict }))).toEqual([
+      { key: 'BIKE-1', status: 'in_progress', unmappedStatus: undefined, statusConflict: undefined },
+      { key: 'BIKE-2', status: 'review', unmappedStatus: undefined, statusConflict: undefined },
+      { key: 'BIKE-3', status: 'backlog', unmappedStatus: 'Mystery', statusConflict: undefined },
+      { key: 'BIKE-4', status: 'backlog', unmappedStatus: undefined, statusConflict: { name: 'In Review', category: 'To Do' } },
+    ])
   })
 
   it('keeps every Jira comment, including bodies that contain semicolons', () => {
