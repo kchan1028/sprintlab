@@ -529,6 +529,7 @@ fieldset.field legend {
 .current-sprint > .section-header h2 { font-size: 1rem; color: var(--muted); margin: 0; }
 .current-sprint .sprint-row h3 { font-size: 1.125rem; margin: 0; overflow-wrap: anywhere; }
 .current-sprint .sprint-row .item-meta { margin: var(--space-1) 0 0; }
+.sprint-board-link a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .current-sprint .sprint-goal { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
 .project-header h2 { font-size: 1.75rem; margin: var(--space-2) 0; }
 .app:has(.project-header) { padding-top: var(--space-4); }
@@ -728,10 +729,10 @@ button.danger-button {
 .appearance-control { display: grid; grid-template-columns: auto auto; align-items: center; gap: var(--space-2); }
 .appearance-control label { font-size: 0.875rem; color: var(--muted); }
 .appearance-control p { grid-column: 1 / -1; max-width: 28ch; }
-.main-nav a { display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: var(--space-3); border-radius: 6px; text-decoration: none; }
-.main-nav a[aria-current='page'] { background: var(--subtle); box-shadow: inset 0 -2px 0 var(--accent); }
+:is(.main-nav, .project-nav) a { display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: var(--space-3); border-radius: 6px; text-decoration: none; }
+:is(.main-nav, .project-nav) a[aria-current='page'] { background: var(--subtle); box-shadow: inset 0 -2px 0 var(--accent); }
 @media (hover: hover) and (pointer: fine) {
-  .main-nav a:hover { text-decoration: underline; }
+  :is(.main-nav, .project-nav) a:hover { text-decoration: underline; }
 }
 @media (max-width: 43.75em) {
   .app { padding: var(--space-4); }
@@ -759,7 +760,13 @@ button.danger-button {
   .inline-options label, fieldset.field > label { min-height: 2.75rem; display: inline-flex; align-items: center; gap: var(--space-2); }
 }
 
-.main-nav {
+.project-nav {
+  margin-top: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.main-nav,
+.project-nav {
   display: flex;
   gap: 1rem;
   padding-top: 0;
@@ -767,7 +774,7 @@ button.danger-button {
   flex-wrap: wrap;
 }
 
-.main-nav a[aria-current='page'] {
+:is(.main-nav, .project-nav) a[aria-current='page'] {
   font-weight: 600;
   text-decoration: none;
   color: var(--text);
@@ -903,10 +910,6 @@ button.item-title-button {
 
 @media (max-width: 43.75em) {
   .current-sprint:has(.sprint-active) { padding: var(--space-3); }
-
-  .app:has(.board-jump-links[data-active-sprint='true']) .current-sprint .status-breakdown {
-    display: none;
-  }
 
   .board-jump-links[data-active-sprint='true']:not([hidden]) {
     position: sticky;

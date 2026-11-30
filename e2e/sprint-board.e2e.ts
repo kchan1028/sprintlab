@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 // Source areas this spec covers, read by the agent-pipeline test map:
 // @covers src/features/sprints/**
+// @covers src/features/projects/ProjectPage.tsx
 // @covers src/features/workItems/**
 // @covers src/index.css
 
@@ -11,14 +12,25 @@ async function openDemo(page: Page) {
   await page.getByRole('link', { name: 'SprintLab (demo)' }).click()
 }
 
-test('during an active sprint, New sprint sits with upcoming work below the board', { tag: '@smoke' }, async ({ page }) => {
+test('during an active sprint, Board and Sprints open separately, with new sprints next to upcoming work', { tag: '@smoke' }, async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('A small project and bug tracker for a solo developer.')).toBeVisible()
   await openDemo(page)
   await expect(page.getByText('A small project and bug tracker for a solo developer.')).toBeHidden()
 
-  const current = page.getByRole('region', { name: 'Sprints', exact: true })
   const board = page.getByRole('region', { name: 'Board', exact: true })
+  const current = page.getByRole('region', { name: 'Sprints', exact: true })
+  const nav = page.getByRole('navigation', { name: 'Project', exact: true })
+  await expect(board).toBeVisible()
+  await expect(current).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'New work item' })).toHaveClass(/button-primary/)
+  await expect(nav.getByRole('link', { name: 'Board' })).toHaveAttribute('aria-current', 'page')
+  await nav.getByRole('link', { name: 'Sprints' }).click()
+  await expect(page).toHaveURL(/\/sprints$/)
+  await expect(nav.getByRole('link', { name: 'Sprints' })).toHaveAttribute('aria-current', 'page')
+  await expect(board).toHaveCount(0)
+  await page.reload()
+  await expect(current).toBeVisible()
   const upcoming = page.getByRole('region', { name: 'Upcoming sprints' })
 
   await expect(page.locator('.current-sprint > .visually-hidden > #sprints-heading')).toHaveText('Current sprint')
@@ -29,21 +41,24 @@ test('during an active sprint, New sprint sits with upcoming work below the boar
   await expect(complete).toBeVisible()
   await expect(complete).not.toHaveClass(/button-primary/)
   await current.getByText('Sprint actions', { exact: true }).click()
-  await expect(page.getByRole('button', { name: 'New work item' })).toHaveClass(/button-primary/)
   await expect(upcoming.getByRole('heading', { name: 'Sprint 4 Planned' })).toBeVisible()
 
-  const boardBox = await board.boundingBox()
+  const currentBox = await current.boundingBox()
   const newSprint = upcoming.getByRole('button', { name: 'New sprint' })
   const newSprintBox = await newSprint.boundingBox()
-  expect(boardBox).not.toBeNull()
+  expect(currentBox).not.toBeNull()
   expect(newSprintBox).not.toBeNull()
-  expect(newSprintBox!.y).toBeGreaterThan(boardBox!.y + boardBox!.height - 1)
+  expect(newSprintBox!.y).toBeGreaterThan(currentBox!.y + currentBox!.height - 1)
 
   await newSprint.click()
   await expect(upcoming.getByRole('heading', { name: 'New sprint', level: 3 })).toBeVisible()
   await expect(current.getByRole('heading', { name: 'New sprint', level: 3 })).toHaveCount(0)
   await upcoming.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(upcoming.getByRole('button', { name: 'New sprint' })).toBeFocused()
+  await page.getByRole('link', { name: 'View sprint board', exact: true }).click()
+  await expect(board).toBeVisible()
+  await expect(current).toHaveCount(0)
+  await expect(page.getByLabel('Show').locator('option:checked')).toHaveText('Sprint 3 (Active)')
 })
 
 test('with no active sprint, New sprint stays under Current sprint', async ({ page }) => {
@@ -52,6 +67,7 @@ test('with no active sprint, New sprint stays under Current sprint', async ({ pa
   await page.getByLabel('Name (required)').fill('Lane planning')
   await page.getByRole('button', { name: 'Create project' }).click()
   await page.getByRole('link', { name: 'Lane planning' }).click()
+  await page.getByRole('link', { name: 'Sprints', exact: true }).click()
 
   const current = page.getByRole('region', { name: 'Sprints', exact: true })
   await expect(page.locator('.current-sprint > .section-header > #sprints-heading')).toBeVisible()
@@ -233,14 +249,18 @@ test('moving a card in the active sprint announces the new status and returns to
   await expect(page.locator('.move-feedback')).toHaveCount(1)
   await expect(page.locator('.move-feedback')).toHaveText('Moved to Ready.')
   await expect(live).toHaveText(`${title}. Moved to Ready.`)
+  await page.getByRole('link', { name: 'Sprints', exact: true }).click()
   await expect(progress).toHaveAttribute('value', '1')
+  await page.getByRole('link', { name: 'Board', exact: true }).click()
 
   await status.selectOption('done')
   await expect(status).toBeFocused()
   await expect(status).toHaveValue('done')
   await expect(page.locator('.move-feedback')).toHaveText('Moved to Done. 2 of 3 items done.')
   await expect(live).toHaveText(`${title}. Moved to Done. 2 of 3 items done.`)
+  await page.getByRole('link', { name: 'Sprints', exact: true }).click()
   await expect(progress).toHaveAttribute('aria-valuetext', '2 of 3 items done')
+  await page.getByRole('link', { name: 'Board', exact: true }).click()
 
   await page.getByRole('button', { name: 'Show all' }).click()
   await expect(page.getByLabel('Show')).toBeFocused()
@@ -271,6 +291,7 @@ test('active sprint actions stay closed until opened, and the complete form hide
   await openDemo(page)
 
   const current = page.getByRole('region', { name: 'Sprints', exact: true })
+  await page.getByRole('link', { name: 'Sprints', exact: true }).click()
   const actions = current.locator('details.sprint-actions')
   const complete = current.getByRole('button', { name: 'Complete Sprint 3', exact: true })
   const notes = current.getByRole('button', { name: 'Add review and retro for Sprint 3' })
@@ -298,13 +319,14 @@ test('active sprint actions stay closed until opened, and the complete form hide
 
 test('a planned sprint start button shows Start, and that word is in its accessible name', { tag: '@smoke' }, async ({ page }) => {
   await openDemo(page)
+  await page.getByRole('link', { name: 'Sprints', exact: true }).click()
   const start = page.getByRole('region', { name: 'Upcoming sprints' }).getByRole('button', { name: 'Start Sprint 4' })
   await expect(start).toBeVisible()
   await expect(start).toHaveText('Start')
   await expect(start).toHaveAccessibleName('Start Sprint 4')
 })
 
-test('a narrow active sprint hides the status breakdown and sticks the column links', async ({ page }) => {
+test('a narrow active sprint sticks board links and shows the breakdown on Sprints', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openDemo(page)
 
@@ -313,20 +335,30 @@ test('a narrow active sprint hides the status breakdown and sticks the column li
   await expect(jumps).toHaveCSS('position', 'sticky')
   await expect(jumps).toHaveCSS('top', '0px')
   await expect(jumps).toHaveCSS('flex-wrap', 'nowrap')
-  await expect(page.locator('.current-sprint .status-breakdown')).toBeHidden()
+  await expect(page.locator('.current-sprint .status-breakdown')).toHaveCount(0)
   await expect(page.locator('#column-review')).toHaveCSS('scroll-margin-top', '64px')
 
   await page.setViewportSize({ width: 1024, height: 900 })
   await expect(jumps).toHaveAttribute('data-active-sprint', 'true')
   await expect(jumps).toHaveCSS('position', 'static')
   await expect(jumps).toHaveCSS('flex-wrap', 'wrap')
-  await expect(page.locator('.current-sprint .status-breakdown')).toBeVisible()
+  await expect(page.locator('.current-sprint .status-breakdown')).toHaveCount(0)
   await expect(page.locator('#column-review')).toHaveCSS('scroll-margin-top', '0px')
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Show all' }).click()
   await expect(jumps).toHaveAttribute('data-active-sprint', 'false')
   await expect(jumps).toHaveCSS('position', 'static')
-  await expect(page.locator('.current-sprint .status-breakdown')).toBeVisible()
   await expect(page.locator('#column-review')).toHaveCSS('scroll-margin-top', '0px')
+  await page.getByRole('link', { name: 'Sprints', exact: true }).click()
+  await expect(page.locator('.current-sprint .status-breakdown')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Board columns' })).toHaveCount(0)
+  await page.getByLabel('Appearance').selectOption('dark')
+  await page.setViewportSize({ width: 320, height: 844 })
+  expect(await page.evaluate('document.documentElement.scrollWidth > window.innerWidth')).toBe(false)
+  const sprintLink = page.getByRole('link', { name: 'View sprint board' })
+  await sprintLink.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Board', exact: true })).toBeVisible()
+  await expect(page.getByLabel('Show').locator('option:checked')).toHaveText('Sprint 3 (Active)')
 })

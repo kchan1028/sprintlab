@@ -58,9 +58,9 @@ describe('axe checks (structure, names, roles; contrast is checked in a browser)
     expect(await axeViolations()).toEqual([])
   })
 
-  it('project page with sprints, board and filter', async () => {
+  it.each(['/projects/p1', '/projects/p1/sprints'])('project page at %s', async (path) => {
     seedFull()
-    renderApp('/projects/p1')
+    renderApp(path)
     expect(await axeViolations()).toEqual([])
   })
 
@@ -73,7 +73,7 @@ describe('axe checks (structure, names, roles; contrast is checked in a browser)
 
   it('sprint form, completion panel and review form', async () => {
     seedFull()
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     await userEvent.click(screen.getByRole('button', { name: 'New sprint' }))
     expect(await axeViolations()).toEqual([])
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -136,7 +136,7 @@ describe('focus returns to the control that opened a form', () => {
   it('sprint form and panels', async () => {
     const user = userEvent.setup()
     seedFull()
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     await user.click(screen.getByRole('button', { name: 'New sprint' }))
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByRole('button', { name: 'New sprint' })).toHaveFocus()
@@ -183,7 +183,7 @@ describe('page titles', () => {
     await waitFor(() => expect(document.title).toBe('Projects · SprintLab'))
     unmount()
     const second = renderApp('/projects/p1')
-    await waitFor(() => expect(document.title).toBe('Bike calculator · SprintLab'))
+    await waitFor(() => expect(document.title).toBe('Board · Bike calculator · SprintLab'))
     second.unmount()
     const third = renderApp('/projects/missing')
     await waitFor(() => expect(document.title).toBe('Project not found · SprintLab'))

@@ -50,7 +50,7 @@ beforeEach(() => {
 describe('Completing a sprint', () => {
   it('summarises done and unfinished work before completing', async () => {
     seed(true)
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     await userEvent.click(screen.getByText('Sprint actions', { exact: true }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sprint 1' }))
     const panel = screen.getByRole('form', { name: 'Complete Sprint 1?' })
@@ -61,7 +61,7 @@ describe('Completing a sprint', () => {
 
   it('returns unfinished items to the product backlog, keeping their status', async () => {
     seed(true)
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     await userEvent.click(screen.getByText('Sprint actions', { exact: true }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sprint 1' }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete sprint' }))
@@ -80,7 +80,7 @@ describe('Completing a sprint', () => {
 
   it('moves unfinished items to the next planned sprint when chosen', async () => {
     seed(true)
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     await userEvent.click(screen.getByText('Sprint actions', { exact: true }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sprint 1' }))
     await userEvent.click(screen.getByRole('radio', { name: 'Move to Sprint 2' }))
@@ -91,7 +91,7 @@ describe('Completing a sprint', () => {
 
   it('explains how to carry work over when there is no planned sprint', async () => {
     seed(false)
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     await userEvent.click(screen.getByText('Sprint actions', { exact: true }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sprint 1' }))
     expect(screen.queryByRole('radio', { name: /Move to/ })).not.toBeInTheDocument()
@@ -100,7 +100,7 @@ describe('Completing a sprint', () => {
 
   it('changes nothing when cancelled', async () => {
     seed(true)
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     await userEvent.click(screen.getByText('Sprint actions', { exact: true }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sprint 1' }))
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -109,7 +109,7 @@ describe('Completing a sprint', () => {
 
   it('makes a completed sprint read-only except review and retro', async () => {
     seed(true)
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     await userEvent.click(screen.getByText('Sprint actions', { exact: true }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sprint 1' }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete sprint' }))
@@ -120,7 +120,7 @@ describe('Completing a sprint', () => {
 
   it('lets the next sprint start once the active one is completed', async () => {
     seed(true)
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     await userEvent.click(screen.getByText('Sprint actions', { exact: true }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sprint 1' }))
     await userEvent.click(screen.getByRole('button', { name: 'Complete sprint' }))
@@ -133,7 +133,7 @@ describe('Sprint review and retro', () => {
   it('records review and retro on a completed sprint and shows them', async () => {
     const user = userEvent.setup()
     saveData({ ...emptyData(), projects: [project], sprints: [sprint('s0', 'Sprint 0', 'completed', '2026-11-09')] })
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
 
     await user.click(screen.getByRole('button', { name: /review and retro for Sprint 0$/i }))
     await user.type(screen.getByLabelText('What was delivered?'), 'Board shipped')
@@ -157,7 +157,7 @@ describe('Sprint review and retro', () => {
     const user = userEvent.setup()
     const s0 = { ...sprint('s0', 'Sprint 0', 'completed', '2026-11-09'), review: 'Old review' }
     saveData({ ...emptyData(), projects: [project], sprints: [s0] })
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     await user.click(screen.getByRole('button', { name: /review and retro for Sprint 0$/i }))
     const review = screen.getByLabelText('What was delivered?')
     expect(review).toHaveValue('Old review')
@@ -168,7 +168,7 @@ describe('Sprint review and retro', () => {
 
   it('is not offered on planned sprints', () => {
     saveData({ ...emptyData(), projects: [project], sprints: [sprint('s2', 'Sprint 2', 'planned', '2026-11-23')] })
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     expect(screen.queryByRole('button', { name: /review and retro for Sprint 2$/i })).not.toBeInTheDocument()
   })
 })
