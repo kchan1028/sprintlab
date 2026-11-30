@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { Link, NavLink, useLocation, useNavigate, useParams } from 'react-router'
 import { projectFootprint } from '../../domain/deletion'
 import { backupFilename, downloadText } from '../../lib/download'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
@@ -14,16 +14,22 @@ function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`
 }
 
-export function ProjectPage() {
+export function ProjectPage({ view }: { view: 'board' | 'sprints' }) {
   const { projectId } = useParams()
   const { data, dispatch } = useAppData()
+  const { search } = useLocation()
   const navigate = useNavigate()
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   // True between confirming a delete and the navigation away finishing.
   const [deleted, setDeleted] = useState(false)
   const { returnTo, focusTarget } = useFocusReturn()
   const project = data.projects.find((p) => p.id === projectId)
-  useDocumentTitle(project ? project.name : deleted ? 'Projects' : 'Project not found')
+  const heading = useRef<HTMLHeadingElement>(null)
+  const sprintsView = view === 'sprints'
+  useDocumentTitle(project ? `${sprintsView ? 'Sprints' : 'Board'} · ${project.name}` : deleted ? 'Projects' : 'Project not found')
+  useLayoutEffect(() => {
+    heading.current?.focus()
+  }, [projectId, view])
 
   // Navigation is applied as a transition, so the delete can render first; show nothing meanwhile.
   if (!project && deleted) return null
@@ -38,6 +44,7 @@ export function ProjectPage() {
     )
   }
 
+  const boardPath = `/projects/${encodeURIComponent(project.id)}`
   const footprint = projectFootprint(data, project.id)
 
   function handleDelete() {
@@ -60,31 +67,39 @@ export function ProjectPage() {
       </nav>
       <header className="project-header">
         <div className="section-header">
-          <h2>{project.name}</h2>
+          <h2 ref={heading} tabIndex={-1}>{project.name}</h2>
         </div>
         {project.description && <p>{project.description}</p>}
+        <nav aria-label="Project" className="project-nav">
+          <NavLink to={{ pathname: boardPath, search }} end>Board</NavLink>
+          <NavLink to={{ pathname: `${boardPath}/sprints`, search }}>Sprints</NavLink>
+        </nav>
       </header>
-      <SprintsSection project={project}>
-        <WorkItemsSection project={project} />
-      </SprintsSection>
-      <DraftStoriesSection project={project} />
-      <section className="project-management" aria-label="Project settings">
-        <h2>Project settings</h2>
-        {!confirmingDelete && (
-          <button type="button" ref={focusTarget('delete')} onClick={() => setConfirmingDelete(true)}>
-            Delete project
-          </button>
-        )}
-        {confirmingDelete && (
-          <DeleteProjectPanel
-            project={project}
-            footprint={footprint}
-            onDownload={() => downloadText(backupFilename(), JSON.stringify(data, null, 2))}
-            onConfirm={handleDelete}
-            onCancel={cancelDelete}
-          />
-        )}
-      </section>
+      {sprintsView ? (
+        <SprintsSection key={project.id} project={project} boardPath={boardPath} />
+      ) : (
+        <>
+          <WorkItemsSection key={project.id} project={project} />
+          <DraftStoriesSection project={project} />
+          <section className="project-management" aria-label="Project settings">
+            <h2>Project settings</h2>
+            {!confirmingDelete && (
+              <button type="button" ref={focusTarget('delete')} onClick={() => setConfirmingDelete(true)}>
+                Delete project
+              </button>
+            )}
+            {confirmingDelete && (
+              <DeleteProjectPanel
+                project={project}
+                footprint={footprint}
+                onDownload={() => downloadText(backupFilename(), JSON.stringify(data, null, 2))}
+                onConfirm={handleDelete}
+                onCancel={cancelDelete}
+              />
+            )}
+          </section>
+        </>
+      )}
     </>
   )
 }

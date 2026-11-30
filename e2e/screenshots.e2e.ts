@@ -16,20 +16,7 @@ test('README screenshots', async ({ page }) => {
   await page.getByRole('link', { name: 'SprintLab (demo)' }).click()
   await expect(page.getByRole('region', { name: 'Board' })).toBeVisible()
   async function captureWorkspace(name: string) {
-    await page.setViewportSize({ width: 1280, height: 1600 })
-    const currentSprint = await page.locator('.current-sprint').boundingBox()
-    const board = await page.getByRole('region', { name: 'Board', exact: true }).boundingBox()
-    if (!currentSprint || !board) throw new Error('Workspace preview needs the active sprint and board')
-    await page.screenshot({
-      path: out(name),
-      clip: {
-        x: currentSprint.x - 8,
-        y: currentSprint.y - 8,
-        width: currentSprint.width + 16,
-        height: board.y + board.height - currentSprint.y + 16,
-      },
-    })
-    await page.setViewportSize({ width: 1280, height: 860 })
+    await page.getByRole('region', { name: 'Board', exact: true }).screenshot({ path: out(name) })
   }
   await captureWorkspace('workspace-preview')
   await page.screenshot({ path: out('project-board'), fullPage: true })
@@ -38,6 +25,7 @@ test('README screenshots', async ({ page }) => {
   await page.screenshot({ path: out('project-board-dark'), fullPage: true })
   await page.getByLabel('Appearance').selectOption('light')
 
+  await page.getByRole('link', { name: 'Sprints', exact: true }).click()
   await page.getByText('Sprint actions', { exact: true }).click()
   await page.getByRole('button', { name: 'Complete Sprint 3' }).click()
   await page.getByRole('form', { name: 'Complete Sprint 3?' }).screenshot({ path: out('complete-sprint') })

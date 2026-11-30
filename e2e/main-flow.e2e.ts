@@ -18,7 +18,7 @@ test('create a project, add an item, move it to Done', { tag: '@smoke' }, async 
   await page.getByLabel('Name (required)').fill('E2E project')
   await page.getByRole('button', { name: 'Create project' }).click()
   await page.getByRole('link', { name: 'E2E project' }).click()
-  await expect(page).toHaveTitle('E2E project · SprintLab')
+  await expect(page).toHaveTitle('Board · E2E project · SprintLab')
 
   await page.getByRole('button', { name: 'New work item' }).click()
   await page.getByLabel('Title (required)').fill('Ship the smoke test')

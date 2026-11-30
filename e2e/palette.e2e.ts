@@ -113,6 +113,7 @@ test('sprint and work-item primary actions and destructive confirm keep their co
   await expectPrimary(page.getByRole('button', { name: 'Create work item' }), LIGHT.primary, LIGHT.primaryText)
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
 
+  await page.getByRole('link', { name: 'Sprints', exact: true }).click()
   await page.getByRole('button', { name: 'New sprint' }).click()
   await expectPrimary(page.getByRole('button', { name: 'Create sprint' }), LIGHT.primary, LIGHT.primaryText)
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -129,6 +130,7 @@ test('sprint and work-item primary actions and destructive confirm keep their co
   await expectPrimary(page.getByRole('button', { name: 'Save review and retro' }), LIGHT.primary, LIGHT.primaryText)
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
 
+  await page.getByRole('link', { name: 'Board', exact: true }).click()
   await page.getByRole('button', { name: 'Delete project', exact: true }).click()
   const destroy = page.getByRole('button', { name: 'Delete project', exact: true })
   await expect(destroy).toHaveClass(/danger-button/)

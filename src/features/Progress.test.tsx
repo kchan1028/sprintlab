@@ -47,7 +47,7 @@ describe('Visible work progress', () => {
   })
 
   it('counts assigned sprint items, not historical work, other projects, or criteria', () => {
-    renderApp('/projects/p1?sprint=all')
+    renderApp('/projects/p1/sprints?sprint=all')
     const progress = screen.getByRole('progressbar', { name: 'Sprint work for Current goal' })
     expect(progress).toHaveAttribute('value', '1')
     expect(progress).toHaveAttribute('max', '2')
@@ -59,15 +59,17 @@ describe('Visible work progress', () => {
   it('updates when status changes and keeps the new progress after a reload', async () => {
     const firstView = renderApp('/projects/p1')
     await userEvent.selectOptions(screen.getByLabelText('Status of Ready story'), 'done')
+    await userEvent.click(screen.getByRole('link', { name: 'Sprints' }))
     expect(screen.getByRole('progressbar', { name: 'Sprint work for Current goal' })).toHaveAttribute('value', '2')
     firstView.unmount()
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     expect(screen.getByRole('progressbar', { name: 'Sprint work for Current goal' })).toHaveAttribute('aria-valuetext', '2 of 2 items done')
   })
 
-  it('keeps the active sprint scope when the board shows unassigned work', () => {
+  it('keeps the active sprint scope when the board shows unassigned work', async () => {
     renderApp('/projects/p1?sprint=none')
     expect(screen.getByRole('heading', { name: 'Unassigned idea' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'Sprints' }))
     expect(screen.getByRole('progressbar', { name: 'Sprint work for Current goal' })).toHaveAttribute('aria-valuetext', '1 of 2 items done')
   })
 
@@ -81,7 +83,7 @@ describe('Visible work progress', () => {
 
   it('does not turn an empty active sprint into a fake percentage', () => {
     saveData({ ...emptyData(), projects: [first], sprints: [active] })
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     expect(within(screen.getByRole('region', { name: 'Sprints' })).getByText('No work items yet')).toBeInTheDocument()
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })

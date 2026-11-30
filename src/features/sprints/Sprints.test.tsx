@@ -36,14 +36,14 @@ afterEach(() => {
 
 describe('Sprints', () => {
   it('shows an empty state before any sprint exists', () => {
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     expect(within(sprintsRegion()).getByText(/No sprints yet/)).toBeInTheDocument()
   })
 
   it('prefills a name and a one-week range starting today', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 10, 16, 9, 0))
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     await userEvent.click(screen.getByRole('button', { name: 'New sprint' }))
     expect(screen.getByLabelText('Name (required)')).toHaveValue('Sprint 1')
     expect(screen.getByLabelText('Start date')).toHaveValue('2026-11-16')
@@ -52,7 +52,7 @@ describe('Sprints', () => {
 
   it('creates a planned sprint with a goal and dates, and saves it', async () => {
     const user = userEvent.setup()
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     await user.click(screen.getByRole('button', { name: 'New sprint' }))
     await user.type(screen.getByLabelText('Sprint goal (required)'), 'Board works end to end')
     await fillDate('Start date', '2026-11-16')
@@ -70,7 +70,7 @@ describe('Sprints', () => {
 
   it('rejects an end date before the start date and saves nothing', async () => {
     const user = userEvent.setup()
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     await user.click(screen.getByRole('button', { name: 'New sprint' }))
     await user.type(screen.getByLabelText('Sprint goal (required)'), 'Goal')
     await fillDate('Start date', '2026-11-16')
@@ -86,7 +86,7 @@ describe('Sprints', () => {
 
   it('requires a goal and focuses it', async () => {
     const user = userEvent.setup()
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     await user.click(screen.getByRole('button', { name: 'New sprint' }))
     await user.click(screen.getByRole('button', { name: 'Create sprint' }))
     expect(screen.getByLabelText('Sprint goal (required)')).toHaveFocus()
@@ -99,7 +99,7 @@ describe('Sprints', () => {
       projects: [p1, p2],
       sprints: [createSprint({ name: 'Sprint 1', goal: 'G', startDate: '2026-11-16', endDate: '2026-11-22' }, 'p1', 's1')],
     })
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     await userEvent.click(screen.getByRole('button', { name: 'Start Sprint 1' }))
     expect(within(sprintsRegion()).getByRole('heading', { name: 'Sprint 1 Active' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Start Sprint 1' })).not.toBeInTheDocument()
@@ -112,7 +112,7 @@ describe('Sprints', () => {
     const s1 = { ...createSprint({ name: 'Sprint 1', goal: 'G', startDate: '2026-11-16', endDate: '2026-11-22' }, 'p1', 's1'), state: 'active' as const }
     const s2 = createSprint({ name: 'Sprint 2', goal: 'G', startDate: '2026-11-23', endDate: '2026-11-29' }, 'p1', 's2')
     saveData({ ...emptyData(), projects: [p1, p2], sprints: [s1, s2] })
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
 
     expect(screen.getByRole('button', { name: 'Start Sprint 2' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Start Sprint 2' })).toHaveAccessibleDescription('“Sprint 1” is already active. Complete it before starting “Sprint 2”.')
@@ -123,7 +123,7 @@ describe('Sprints', () => {
     const other = { ...createSprint({ name: 'Other sprint', goal: 'G', startDate: '2026-11-16', endDate: '2026-11-22' }, 'p2', 'o1'), state: 'active' as const }
     const s1 = createSprint({ name: 'Sprint 1', goal: 'G', startDate: '2026-11-16', endDate: '2026-11-22' }, 'p1', 's1')
     saveData({ ...emptyData(), projects: [p1, p2], sprints: [other, s1] })
-    renderApp('/projects/p1')
+    renderApp('/projects/p1/sprints')
     expect(screen.queryByText('Other sprint')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Start Sprint 1' }))
     expect(within(sprintsRegion()).getByRole('heading', { name: 'Sprint 1 Active' })).toBeInTheDocument()

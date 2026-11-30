@@ -70,7 +70,7 @@ Issue #49 covers the active-sprint default, explicit all-items reload, newly cre
 
 ## Progress summary coverage
 
-`src/features/Progress.test.tsx` checks project/sprint scope, exclusion of unrelated or historical work from active progress, status updates and reloads, board-filter independence, and honest empty states. `e2e/workspace.e2e.ts` verifies a real status change updates both the active-sprint and project summary while preserving their separate denominators. Counts use item status, never acceptance-criteria count or estimated effort. The shared screenshot workflow captures the current light/dark and desktop/phone presentation; its compact capture viewport accommodates the full summary and board.
+`src/features/Progress.test.tsx` checks project/sprint scope, exclusion of unrelated or historical work from active progress, status updates and reloads, board-filter independence, and honest empty states. `e2e/workspace.e2e.ts` verifies a real status change updates both the active-sprint and project summary while preserving their separate denominators. Counts use item status, never acceptance-criteria count or estimated effort. The screenshot workflow captures the Board in light and dark on desktop and phone. The sprint board spec checks navigation between the dedicated pages, including opening the filtered Board from Sprints with the keyboard at 320px.
 
 ## 8. Keeping this plan current
 

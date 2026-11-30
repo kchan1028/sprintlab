@@ -59,7 +59,8 @@ function App() {
           <ErrorBoundary>
             <Routes>
               <Route path="/" element={<ProjectsPage />} />
-              <Route path="/projects/:projectId" element={<ProjectPage />} />
+              <Route path="/projects/:projectId" element={<ProjectPage view="board" />} />
+              <Route path="/projects/:projectId/sprints" element={<ProjectPage view="sprints" />} />
               <Route path="/projects/:projectId/issues/:itemId" element={<WorkItemPage />} />
               <Route path="/data" element={<DataPage />} />
               <Route path="*" element={<NotFound />} />

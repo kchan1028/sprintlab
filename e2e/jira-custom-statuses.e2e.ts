@@ -257,7 +257,7 @@ test('@smoke a done-category status counts as done on the sprint, and other cust
     ],
     sprints: [sprint({})],
   }, 'custom-status-sprint')
-  await page.goto('/projects/p1')
+  await page.goto('/projects/p1/sprints')
 
   const progress = page.getByRole('progressbar', { name: 'Sprint work for Sprint 1' })
   await expect(progress).toHaveAttribute('aria-valuetext', '1 of 3 items done')
@@ -266,16 +266,20 @@ test('@smoke a done-category status counts as done on the sprint, and other cust
   await expect(breakdown.locator('div', { has: page.locator('dt', { hasText: /^Waiting on vendor$/ }) }).locator('dd')).toHaveText('1')
   await expect(breakdown.locator('dt', { hasText: /^Waiting on vendor$/ })).toHaveCSS('overflow-wrap', 'anywhere')
 
+  await page.getByRole('link', { name: 'View sprint board', exact: true }).click()
   const live = page.locator('.work-section p[aria-live="polite"]')
   await page.getByLabel('Status of Still open').selectOption('custom:1')
   await expect(page.getByLabel('Status of Still open')).toBeFocused()
   await expect(page.locator('.move-feedback')).toHaveText('Moved to Waiting on vendor.')
   await expect(live).toHaveText('Still open. Moved to Waiting on vendor.')
+  await page.getByRole('link', { name: 'Sprints', exact: true }).click()
   await expect(progress).toHaveAttribute('aria-valuetext', '1 of 3 items done')
+  await page.getByRole('link', { name: 'Board', exact: true }).click()
 
   await page.getByLabel('Status of Vendor wait').selectOption('custom:2')
   await expect(page.locator('.move-feedback')).toHaveText('Moved to Reconciled. 2 of 3 items done.')
   await expect(live).toHaveText('Vendor wait. Moved to Reconciled. 2 of 3 items done.')
+  await page.getByRole('link', { name: 'Sprints', exact: true }).click()
   await expect(progress).toHaveAttribute('aria-valuetext', '2 of 3 items done')
 
   await page.getByText('Sprint actions', { exact: true }).click()
@@ -289,6 +293,7 @@ test('@smoke a done-category status counts as done on the sprint, and other cust
   expect(after.workItems.find((item: { id: string }) => item.id === 'w-open')).toMatchObject({ status: 'custom:1', sprintId: null })
   expect(after.workItems.find((item: { id: string }) => item.id === 'w-vendor')).toMatchObject({ status: 'custom:2', sprintId: 's1' })
   expect(after.workItems.find((item: { id: string }) => item.id === 'w-settled')).toMatchObject({ status: 'custom:2', sprintId: 's1' })
+  await page.goto('/projects/p1?sprint=all')
   await expect(column(page, /^Reconciled/).getByRole('heading', { name: 'Vendor wait' })).toBeVisible()
   await expect(column(page, /^Waiting on vendor/).getByRole('heading', { name: 'Still open' })).toBeVisible()
 

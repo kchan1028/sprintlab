@@ -279,12 +279,13 @@ test('the import file control uses the field border and button treatment', async
 test('radios use the theme accent and progress uses a readable fill', async ({ page }) => {
   await openDemo(page)
   const progress = page.getByRole('progressbar', { name: 'Sprint work for Sprint 3' })
-  await page.getByRole('button', { name: 'New work item' }).click()
   const radio = page.getByRole('radio', { name: 'Story' })
   for (const appearance of ['light', 'dark'] as const) {
     await page.getByLabel('Appearance').selectOption(appearance)
+    await page.getByRole('button', { name: 'New work item' }).click()
     const accent = appearance === 'light' ? LIGHT_PRIMARY : DARK_PRIMARY
     await expect(radio).toHaveCSS('accent-color', accent)
+    await page.getByRole('link', { name: 'Sprints', exact: true }).click()
     const fill = appearance === 'light' ? accent : 'rgb(177, 237, 223)'
     const trackColor = appearance === 'light' ? LIGHT_SUBTLE : DARK_PROGRESS_TRACK
     await expect(progress).toHaveCSS('accent-color', fill)
@@ -308,6 +309,7 @@ test('radios use the theme accent and progress uses a readable fill', async ({ p
       expect(contrast(track, DARK_SURFACE)).toBeGreaterThanOrEqual(3)
     }
     await expect(page.locator('html')).toHaveCSS('accent-color', accent)
+    await page.getByRole('link', { name: 'Board', exact: true }).click()
   }
 })
 
@@ -344,40 +346,45 @@ test('disclosure summaries and board columns keep the dark secondary colors @smo
   await openDemo(page)
   const summary = page.locator('.sprint-actions summary')
   const column = page.getByRole('region', { name: /^In Progress/ })
-  await summary.hover()
   for (const appearance of ['light', 'dark'] as const) {
     await page.getByLabel('Appearance').selectOption(appearance)
     const hover = appearance === 'light' ? LIGHT_SUBTLE : DARK_CONTROL_HOVER
     const accent = appearance === 'light' ? LIGHT_PRIMARY : DARK_PRIMARY
     const subtle = appearance === 'light' ? LIGHT_SUBTLE : DARK_SUBTLE
     const border = appearance === 'light' ? LIGHT_BORDER : DARK_BORDER
+    await page.getByRole('link', { name: 'Sprints', exact: true }).click()
+    await summary.hover()
     await expect(summary).toHaveCSS('background-color', hover)
     await expect(summary).toHaveCSS('color', accent)
     expect(contrast(accent, hover)).toBeGreaterThanOrEqual(4.5)
+    await page.getByRole('link', { name: 'Board', exact: true }).click()
     await expect(column).toHaveCSS('background-color', subtle)
     await expect(column).toHaveCSS('border-top-color', border)
   }
+  await page.getByRole('link', { name: 'Sprints', exact: true }).click()
   await page.mouse.move(0, 0)
   await expect(summary).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 })
 
-test('dark mode recesses the current sprint under raised work cards @smoke', async ({ page }) => {
+test('dark mode uses recessed sprint panels and raised work cards @smoke', async ({ page }) => {
   await openDemo(page)
   const sprint = page.getByRole('region', { name: 'Sprints', exact: true })
   const card = page.locator('.card').first()
   await expect(card).toBeVisible()
 
   await page.getByLabel('Appearance').selectOption('light')
-  await expect(sprint).toHaveCSS('background-color', LIGHT_SURFACE)
   await expect(card).toHaveCSS('background-color', LIGHT_SURFACE)
-  await expect(sprint).toHaveCSS('border-top-color', LIGHT_BORDER)
   await expect(card).toHaveCSS('border-top-color', LIGHT_BORDER)
+  await page.getByRole('link', { name: 'Sprints', exact: true }).click()
+  await expect(sprint).toHaveCSS('background-color', LIGHT_SURFACE)
+  await expect(sprint).toHaveCSS('border-top-color', LIGHT_BORDER)
 
   await page.getByLabel('Appearance').selectOption('dark')
   await expect(sprint).toHaveCSS('background-color', DARK_SUBTLE)
-  await expect(card).toHaveCSS('background-color', DARK_SURFACE)
   await expect(page.locator('body')).toHaveCSS('background-color', DARK_CANVAS)
   await expect(sprint).toHaveCSS('border-top-color', DARK_BORDER)
+  await page.getByRole('link', { name: 'Board', exact: true }).click()
+  await expect(card).toHaveCSS('background-color', DARK_SURFACE)
   await expect(card).toHaveCSS('border-top-color', DARK_BORDER)
   expect(contrast(DARK_SUBTLE, DARK_CANVAS)).toBeGreaterThan(1)
   expect(contrast(DARK_SURFACE, DARK_CANVAS)).toBeGreaterThan(contrast(DARK_SUBTLE, DARK_CANVAS))

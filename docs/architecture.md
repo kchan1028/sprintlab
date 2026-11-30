@@ -35,7 +35,8 @@ React Router 8 in declarative mode (`BrowserRouter` + `Routes`). Cloudflare Page
 | Path | Screen |
 |---|---|
 | `/` | Projects list |
-| `/projects/:projectId` | Project page: sprints (create, start, complete, review and retro, item counts) and the board with built-in and project-specific status columns. No explicit sprint filter defaults to active-sprint work if available; `?sprint=all`, `?sprint=none`, or `?sprint=<id>` overrides it (unknown id → all items; unknown project → "Project not found") |
+| `/projects/:projectId` | Project board with built-in and project-specific status columns. The board opens on the active sprint when one exists. Use `?sprint=all`, `?sprint=none`, or `?sprint=<id>` to choose a filter. An unknown sprint ID shows all items. |
+| `/projects/:projectId/sprints` | Current sprint progress and actions, upcoming sprint planning, and completed sprint history. |
 | `/data` | Your data: export all data as JSON, import a backup (validated, previewed, replaces everything after confirmation), or add and update Jira CSV issues by key in a selected project through `src/features/data/JiraImportSection.tsx` and `src/domain/jiraCsv.ts` |
 | `*` | Page not found |
 
