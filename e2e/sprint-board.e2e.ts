@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 // @covers src/features/sprints/**
 // @covers src/features/projects/ProjectPage.tsx
 // @covers src/features/workItems/**
+// @covers src/App.tsx
 // @covers src/index.css
 
 async function openDemo(page: Page) {
@@ -61,6 +62,39 @@ test('during an active sprint, Board and Sprints open separately, with new sprin
   await expect(page.getByLabel('Show').locator('option:checked')).toHaveText('Sprint 3 (Active)')
 })
 
+test('opening a project focuses its name, and Sprints keeps board-only settings off that page', { tag: '@smoke' }, async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'add a demo project' }).click()
+  await page.getByRole('link', { name: 'SprintLab (demo)' }).click()
+
+  const projectHeading = page.getByRole('heading', { level: 2, name: 'SprintLab (demo)', exact: true })
+  const nav = page.getByRole('navigation', { name: 'Project', exact: true })
+  await expect(projectHeading).toBeFocused()
+  await expect(page).toHaveTitle('Board · SprintLab (demo) · SprintLab')
+  await expect(page.getByRole('region', { name: 'Project settings' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Delete project' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Board' })).toHaveCSS('font-weight', '600')
+  for (const name of ['Board', 'Sprints']) {
+    const box = await nav.getByRole('link', { name }).boundingBox()
+    expect(box?.height, `${name} link`).toBeGreaterThanOrEqual(44)
+  }
+
+  await nav.getByRole('link', { name: 'Sprints' }).click()
+  await expect(projectHeading).toBeFocused()
+  await expect(page).toHaveTitle('Sprints · SprintLab (demo) · SprintLab')
+  await expect(nav.getByRole('link', { name: 'Sprints' })).toHaveCSS('font-weight', '600')
+  await expect(page.getByRole('region', { name: 'Project settings' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Delete project' })).toHaveCount(0)
+  const sprintLink = page.getByRole('link', { name: 'View sprint board', exact: true })
+  const sprintBox = await sprintLink.boundingBox()
+  expect(sprintBox?.height).toBeGreaterThanOrEqual(44)
+
+  await page.goto(page.url())
+  await expect(projectHeading).toBeFocused()
+  await expect(page).toHaveTitle('Sprints · SprintLab (demo) · SprintLab')
+  await expect(page.getByRole('region', { name: 'Board', exact: true })).toHaveCount(0)
+})
+
 test('with no active sprint, New sprint stays under Current sprint', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'New project' }).click()
@@ -73,6 +107,7 @@ test('with no active sprint, New sprint stays under Current sprint', async ({ pa
   await expect(page.locator('.current-sprint > .section-header > #sprints-heading')).toBeVisible()
   await expect(page.locator('.current-sprint > .visually-hidden')).toHaveCount(0)
   await expect(current.getByRole('button', { name: 'New sprint' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'View sprint board' })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Upcoming sprints' })).toHaveCount(0)
 
   await current.getByRole('button', { name: 'New sprint' }).click()
@@ -84,6 +119,7 @@ test('with no active sprint, New sprint stays under Current sprint', async ({ pa
   await expect(upcoming.getByRole('heading', { name: 'Sprint 1 Planned' })).toBeVisible()
   await expect(upcoming.getByRole('button', { name: 'New sprint' })).toHaveCount(0)
   await expect(current.getByText('No active sprint. Start an upcoming sprint below, or create one.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'View sprint board' })).toHaveCount(0)
 
   await current.getByRole('button', { name: 'New sprint' }).click()
   await expect(current.getByRole('heading', { name: 'New sprint', level: 3 })).toBeVisible()
