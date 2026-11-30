@@ -19,7 +19,7 @@ function criteriaLabel(count: number) {
 
 function revealFocusedColumn(event: FocusEvent<HTMLElement>) {
   const column = event.target.closest('.board-column')
-  if (!(column instanceof HTMLElement)) return
+  if (!(column instanceof HTMLElement) || typeof column.scrollIntoView !== 'function') return
   column.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' } as ScrollIntoViewOptions)
 }
 
