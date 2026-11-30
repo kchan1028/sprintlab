@@ -32,6 +32,7 @@ test('active work, explicit all-items filter, assignment, and completion stay ac
   await card.getByText('Details and sprint').click()
   await expect(card.getByLabel(/^Sprint for/)).toBeVisible()
   await expect(card.getByRole('list')).toBeVisible()
+  await page.getByText('Sprint actions', { exact: true }).click()
   await page.getByRole('button', { name: 'Complete Sprint 3', exact: true }).click()
   await page.getByRole('button', { name: 'Complete sprint', exact: true }).click()
   await expect(page.locator('.sprint-history')).toHaveAttribute('open')

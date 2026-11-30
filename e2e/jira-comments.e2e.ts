@@ -225,8 +225,8 @@ test('@smoke reimport replaces Jira comments, keeps them when the column is abse
 
   await page.goto('/projects/p1')
   const updated = card(page, 'Fix brakes')
-  await expect(updated.getByText('Sprint: Sprint 1')).toBeVisible()
-  await updated.getByText('Details and sprint').click()
+  await updated.getByRole('button', { name: 'Fix brakes', exact: true }).click()
+  await expect(updated.getByLabel('Sprint for Fix brakes')).toHaveValue('s1')
   await expect(updated.getByText('Stops safely')).toBeVisible()
   const description = updated.locator('p.item-description')
   await expect(description).toContainText('Keep my notes')
@@ -274,7 +274,7 @@ test('@smoke reimport replaces Jira comments, keeps them when the column is abse
 
   await page.goto('/projects/p1')
   const afterClear = card(page, 'Fix brakes')
-  await afterClear.getByText('Details and sprint').click()
+  await afterClear.getByRole('button', { name: 'Fix brakes', exact: true }).click()
   await expect(afterClear.locator('h5', { hasText: 'Jira comments' })).toHaveCount(0)
   await expect(afterClear.locator('p.item-description')).toContainText('Keep my notes')
   await expect(afterClear.locator('p.item-description')).toContainText('Old text')
