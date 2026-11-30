@@ -204,7 +204,8 @@ test('an active sprint card opens its reading view from the title', { tag: '@smo
   const other = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Data safety: delete, export and import', exact: true }) })
   await expect(other.getByRole('button', { name: 'Data safety: delete, export and import', exact: true })).toHaveAttribute('aria-expanded', 'false')
 
-  await toggle.click()
+  await reading.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(toggle).toBeFocused()
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await expect(reading).toBeHidden()
   await expect(card.getByText('Focus returns after every form')).toBeHidden()
