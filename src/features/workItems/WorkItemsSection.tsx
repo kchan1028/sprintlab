@@ -26,7 +26,7 @@ import { useAppData } from '../../state/useAppData'
 import { Board } from './Board'
 import { WorkItemForm } from './WorkItemForm'
 
-type Editing = { mode: 'none' } | { mode: 'create' } | { mode: 'edit'; itemId: string }
+type Editing = { mode: 'none' } | { mode: 'create' } | { mode: 'edit'; itemId: string; fromPanel?: boolean }
 
 function now() {
   return new Date().toISOString()
@@ -49,7 +49,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
 
   /** Closes the form and sends focus back to the button that opened it. */
   const close = () => {
-    returnTo(editing.mode === 'edit' ? `edit-${editing.itemId}` : 'new')
+    returnTo(editing.mode === 'edit' ? `${editing.fromPanel ? 'panel-edit' : 'edit'}-${editing.itemId}` : 'new')
     setEditing({ mode: 'none' })
   }
 
@@ -153,12 +153,25 @@ export function WorkItemsSection({ project }: { project: Project }) {
 
   const filterValue = filter.kind === 'sprint' ? filter.sprintId : filter.kind
 
+  const editInPanel = activeSprintView && visibleItems.some((item) => item.id === editingItem?.id)
+  const editForm = editingItem && (
+    <WorkItemForm
+      key={editingItem.id}
+      title={`Edit ${editingItem.title}`}
+      submitLabel="Save changes"
+      assignees={assignees}
+      initial={toWorkItemInput(editingItem)}
+      onSubmit={(input) => handleUpdate(editingItem, input)}
+      onCancel={close}
+    />
+  )
+
   return (
     <section aria-labelledby="board-heading" className="work-section">
       <div className="section-header">
         <h2 id="board-heading">Board</h2>
-        {editing.mode === 'none' && (
-          <button type="button" className="button-primary" ref={focusTarget('new')} onClick={() => setEditing({ mode: 'create' })}>
+        {(editing.mode === 'none' || editInPanel) && (
+          <button type="button" className="button-primary" ref={focusTarget('new')} disabled={editInPanel} onClick={() => setEditing({ mode: 'create' })}>
             New work item
           </button>
         )}
@@ -170,17 +183,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
           <WorkItemForm title="New work item" submitLabel="Create work item" assignees={assignees} onSubmit={handleCreate} onCancel={close} />
         </>
       )}
-      {editingItem && (
-        <WorkItemForm
-          key={editingItem.id}
-          title={`Edit ${editingItem.title}`}
-          submitLabel="Save changes"
-          assignees={assignees}
-          initial={toWorkItemInput(editingItem)}
-          onSubmit={(input) => handleUpdate(editingItem, input)}
-          onCancel={close}
-        />
-      )}
+      {!editInPanel && editForm}
 
       {items.length === 0 && editing.mode === 'none' && (
         <p className="empty-state">No work items yet. New items start in Backlog.</p>
@@ -188,7 +191,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
 
       <div className="board-toolbar">
         <label htmlFor="sprint-filter">Show</label>
-        <select id="sprint-filter" aria-describedby="sprint-filter-help" ref={filterRef} value={filterValue} onChange={(e) => handleFilterChange(e.target.value)}>
+        <select id="sprint-filter" disabled={editInPanel} aria-describedby="sprint-filter-help" ref={filterRef} value={filterValue} onChange={(e) => handleFilterChange(e.target.value)}>
           <option value="all">All items</option>
           <option value="none">No sprint (product backlog)</option>
           {sprints.map((s) => (
@@ -200,7 +203,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
         {filter.kind !== 'all' && (
           <p className="filter-status" role="status">
             Showing {visibleItems.length} of {items.length} items.{' '}
-            <button type="button" className="link-button" onClick={() => {
+            <button type="button" className="link-button" disabled={editInPanel} onClick={() => {
               filterRef.current?.focus()
               setFilter({ kind: 'all' })
             }}>
@@ -209,7 +212,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
           </p>
         )}
         {active && !activeSprintView && (
-          <button type="button" className="link-button" onClick={() => {
+          <button type="button" className="link-button" disabled={editInPanel} onClick={() => {
             filterRef.current?.focus()
             setFilter({ kind: 'sprint', sprintId: active.id })
           }}>
@@ -241,18 +244,24 @@ export function WorkItemsSection({ project }: { project: Project }) {
 
       <Board
         items={visibleItems}
+        issueHref={(item) => {
+          const params = searchParams.toString()
+          return `/projects/${encodeURIComponent(project.id)}/issues/${encodeURIComponent(item.id)}${params ? `?${params}` : ''}`
+        }}
         activeSprintView={activeSprintView}
         moveFeedback={activeSprintView ? moveFeedback ?? undefined : undefined}
         assignees={assignees}
         sprints={sprints}
         assignable={assignable}
         pendingFocus={pendingFocus}
-        canEdit={editing.mode === 'none'}
+        issueEdit={editInPanel && editingItem ? { itemId: editingItem.id, content: editForm, onCancel: close } : undefined}
+        canEdit={editing.mode === 'none' || editInPanel}
         onMove={handleMove}
         onAssign={handleAssign}
         onExport={handleExport}
         editButtonRef={(id) => focusTarget(`edit-${id}`)}
-        onEdit={(item) => setEditing({ mode: 'edit', itemId: item.id })}
+        panelEditButtonRef={(id) => focusTarget(`panel-edit-${id}`)}
+        onEdit={(item, fromPanel) => setEditing({ mode: 'edit', itemId: item.id, fromPanel })}
       />
     </section>
   )

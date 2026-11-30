@@ -1,4 +1,5 @@
-import { useRef, useState, type RefObject } from 'react'
+import { useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Link } from 'react-router'
 import type { Assignee, Sprint, Status, WorkItem } from '../../domain/types'
 import { SPRINT_STATE_LABELS } from '../../domain/sprint'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, TYPE_LABELS } from '../../domain/workItem'
@@ -12,16 +13,19 @@ interface BoardProps {
   assignable: Sprint[]
   /** Id of an item whose status control should take focus after it renders in its new column. */
   pendingFocus: RefObject<string | null>
+  issueHref?: (item: WorkItem) => string
   canEdit: boolean
+  issueEdit?: { itemId: string; content: ReactNode; onCancel: () => void }
   activeSprintView?: boolean
   moveFeedback?: { itemId: string; message: string }
   onMove: (item: WorkItem, status: Status) => void
   onAssign: (item: WorkItem, sprintId: string | null) => void
-  onEdit: (item: WorkItem) => void
+  onEdit: (item: WorkItem, fromPanel?: boolean) => void
   /** Downloads the item as a Markdown file. Read-only, so it stays available while a form is open. */
   onExport: (item: WorkItem) => void
   /** Lets the parent return focus to an item's Edit button after its form closes. */
   editButtonRef?: (itemId: string) => (el: HTMLButtonElement | null) => void
+  panelEditButtonRef?: BoardProps['editButtonRef']
 }
 
 function criteriaLabel(count: number) {
@@ -38,7 +42,9 @@ export function Board({
   sprints,
   assignable,
   pendingFocus,
+  issueHref,
   canEdit,
+  issueEdit,
   activeSprintView = false,
   moveFeedback,
   onMove,
@@ -46,6 +52,7 @@ export function Board({
   onEdit,
   onExport,
   editButtonRef,
+  panelEditButtonRef,
 }: BoardProps) {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const focusIssueHeading = useRef<string | null>(null)
@@ -53,7 +60,8 @@ export function Board({
   const orderedItems = activeSprintView
     ? STATUSES.flatMap((status) => items.filter((item) => item.status === status))
     : []
-  const selectedIndex = orderedItems.findIndex((item) => item.id === selectedItemId)
+  const openItemId = issueEdit?.itemId ?? selectedItemId
+  const selectedIndex = orderedItems.findIndex((item) => item.id === openItemId)
 
   function openIssue(itemId: string) {
     focusIssueHeading.current = itemId
@@ -94,7 +102,8 @@ export function Board({
                   const current = sprints.find((s) => s.id === item.sprintId)
                   const showCurrentCompleted = current?.state === 'completed'
                   const detailsId = `item-details-${item.id}`
-                  const expanded = item.id === selectedItemId
+                  const expanded = item.id === openItemId
+                  const edit = issueEdit?.itemId === item.id ? issueEdit : undefined
                   const assignment = (
                     <div className="card-assignment">
                       <label className="card-control-label" htmlFor={sprintSelectId}>
@@ -158,6 +167,7 @@ export function Board({
                             className="item-title-button"
                             aria-expanded={expanded}
                             aria-controls={detailsId}
+                            disabled={!!issueEdit}
                             onClick={() => expanded ? closeIssue(item.id) : openIssue(item.id)}
                           >
                             <span>{item.title}</span>
@@ -180,6 +190,7 @@ export function Board({
                         <label className="visually-hidden" htmlFor={selectId}>Status of {item.title}</label>
                         <select
                           id={selectId}
+                          disabled={!!issueEdit}
                           value={item.status}
                           onChange={(e) => onMove(item, e.target.value as Status)}
                           ref={(el) => {
@@ -204,11 +215,20 @@ export function Board({
                           <button
                             type="button"
                             ref={editButtonRef?.(item.id)}
+                            disabled={!!issueEdit}
                             aria-label={`Edit ${item.title}`}
-                            onClick={() => onEdit(item)}
+                            onClick={() => {
+                              if (activeSprintView) setSelectedItemId(null)
+                              onEdit(item)
+                            }}
                           >
                             Edit
                           </button>
+                        )}
+                        {issueHref && (
+                          <Link className="issue-page-link" to={issueHref(item)} aria-label={`View issue ${item.title}`}>
+                            View issue
+                          </Link>
                         )}
                         <button type="button" aria-label={`Export ${item.title} as PDF`} onClick={() => onExport(item)}>
                           Export
@@ -218,16 +238,18 @@ export function Board({
                         <aside
                           id={detailsId}
                           className="item-details item-reading issue-inspector"
-                          aria-labelledby={`issue-heading-${item.id}`}
+                          aria-labelledby={edit ? undefined : `issue-heading-${item.id}`}
+                          aria-label={edit ? `Edit ${item.title}` : undefined}
                           hidden={!expanded}
                           onKeyDown={(e) => {
                             if (e.key === 'Escape' && !e.defaultPrevented) {
                               e.stopPropagation()
-                              closeIssue(item.id)
+                              if (edit) edit.onCancel()
+                              else closeIssue(item.id)
                             }
                           }}
                         >
-                          {expanded && (
+                          {edit ? edit.content : expanded && (
                             <>
                               <div className="issue-inspector-header">
                                 <div className="issue-inspector-nav">
@@ -246,6 +268,7 @@ export function Board({
                                     Next
                                   </button>
                                   <button type="button" onClick={() => closeIssue(item.id)}>Close</button>
+                                  {issueHref && <Link className="issue-page-link" to={issueHref(item)}>Full issue page</Link>}
                                 </div>
                                 {item.jiraIssueKey && <p className="item-meta">{item.jiraIssueKey}</p>}
                                 <p
@@ -283,10 +306,7 @@ export function Board({
                                     ))}
                                   </select>
                                   {canEdit && (
-                                    <button type="button" onClick={() => {
-                                      setSelectedItemId(null)
-                                      onEdit(item)
-                                    }}>
+                                    <button type="button" ref={panelEditButtonRef?.(item.id)} onClick={() => onEdit(item, true)}>
                                       Edit issue
                                     </button>
                                   )}
@@ -295,7 +315,7 @@ export function Board({
                               </div>
                             </>
                           )}
-                          {itemDetails}
+                          {!edit && itemDetails}
                         </aside>
                       ) : (
                         <details className="item-details">

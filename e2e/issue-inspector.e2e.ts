@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // @covers src/features/workItems/Board.tsx
+// @covers src/features/workItems/WorkItemPage.tsx
+// @covers src/features/workItems/WorkItemsSection.tsx
 // @covers src/index.css
 
 const NOW = '2026-11-01T00:00:00.000Z'
@@ -128,19 +130,38 @@ test('assigning the open issue to another sprint closes the inspector', async ({
   await expect(listed.locator('.issue-inspector')).toHaveCount(0)
 })
 
-test('Edit issue closes the inspector and opens the edit form', async ({ page }) => {
+test('editing stays in the inspector from the card and the issue panel', async ({ page }) => {
   await openDemo(page)
 
   const title = 'Accessibility pass'
   const toggle = card(page, title).getByRole('button', { name: title, exact: true })
-  await toggle.click()
-  await openInspector(page).getByRole('button', { name: 'Edit issue', exact: true }).click()
+  const board = page.getByRole('region', { name: 'Board', exact: true })
+  const filter = page.getByLabel('Show', { exact: true })
+  const before = await board.locator('.board').evaluate((element) => element.getBoundingClientRect().top + (element.ownerDocument.defaultView?.scrollY ?? 0))
 
-  await expect(page.locator('.issue-inspector:visible')).toHaveCount(0)
+  await card(page, title).getByRole('button', { name: `Edit ${title}`, exact: true }).click()
+  const inspector = openInspector(page)
+  const form = inspector.getByRole('form', { name: `Edit ${title}`, exact: true })
+  const input = form.getByLabel('Title (required)')
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue(title)
+  await expect(filter).toBeDisabled()
+  const during = await board.locator('.board').evaluate((element) => element.getBoundingClientRect().top + (element.ownerDocument.defaultView?.scrollY ?? 0))
+  expect(during).toBeCloseTo(before, 0)
+
+  await input.fill('Discard this change')
+  await input.press('Escape')
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  await expect(page.getByRole('button', { name: `Edit ${title}` })).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: `Edit ${title}`, exact: true })).toBeVisible()
-  await expect(page.getByLabel('Title (required)')).toHaveValue(title)
+  await expect(card(page, title).getByRole('button', { name: `Edit ${title}`, exact: true })).toBeFocused()
+  await expect(filter).toBeEnabled()
+
+  await toggle.click()
+  await inspector.getByRole('button', { name: 'Edit issue', exact: true }).click()
+  await expect(input).toHaveValue(title)
+  await input.fill('Accessibility follow-up')
+  await form.getByRole('button', { name: 'Save changes' }).click()
+  await expect(inspector.locator('.issue-inspector-title')).toHaveText('Accessibility follow-up')
+  await expect(inspector.getByRole('button', { name: 'Edit issue', exact: true })).toBeFocused()
 })
 
 test('the issue inspector sits on the right on a wide screen and on the bottom on a phone', async ({ page }) => {
@@ -157,6 +178,7 @@ test('the issue inspector sits on the right on a wide screen and on the bottom o
   expect(wide!.width).toBeCloseTo(480, 0)
   expect(wide!.x).toBeCloseTo(1280 - 16 - 480, 0)
   expect(wide!.y).toBeCloseTo(16, 0)
+  await expect(inspector.locator('.issue-inspector-nav')).toHaveCSS('flex-wrap', 'nowrap')
 
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(inspector).toHaveCSS('position', 'fixed')
@@ -171,6 +193,7 @@ test('the issue inspector sits on the right on a wide screen and on the bottom o
   expect(narrow!.y).toBeGreaterThan(844 * 0.2)
   expect(narrow!.height).toBeLessThanOrEqual(844 * 0.78 + 1)
   expect(narrow!.y + narrow!.height).toBeCloseTo(844, 0)
+  await expect(inspector.locator('.issue-inspector-nav')).toHaveCSS('flex-wrap', 'wrap')
 })
 
 test('the inspector header shows a Jira issue key without the card prefix', async ({ page }) => {
@@ -223,4 +246,30 @@ test('the inspector header shows a Jira issue key without the card prefix', asyn
   await expect(localInspector.locator('.issue-inspector-title')).toHaveText('Local only')
   await expect(localInspector.locator('.issue-inspector-header .item-meta')).toHaveCount(0)
   await expect(card(page, 'Local only').getByText(/Jira issue:/)).toHaveCount(0)
+})
+
+test('the full issue page survives reload and returns to the same board filter', async ({ page }) => {
+  await openDemo(page)
+  const filter = page.getByLabel('Show', { exact: true })
+  const sprintId = await filter.inputValue()
+  await filter.selectOption('all')
+  await page.waitForURL(/sprint=all/)
+  await filter.selectOption(sprintId)
+  await page.waitForURL((url) => url.searchParams.get('sprint') === sprintId)
+
+  await card(page, 'Accessibility pass').getByRole('link', { name: 'View issue Accessibility pass' }).click()
+  await expect(page).toHaveURL(/\/projects\/[^/]+\/issues\/[^?]+/)
+  await expect(page.getByRole('heading', { name: 'Accessibility pass', exact: true })).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'Acceptance criteria' })).toBeVisible()
+  await page.reload()
+  await page.getByLabel('Status', { exact: true }).selectOption('done')
+  await expect(page.getByRole('status')).toHaveText('Moved to Done.')
+  await page.getByRole('button', { name: 'Edit issue', exact: true }).click()
+  await page.getByLabel('Title (required)').fill('Accessibility follow-up')
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Accessibility follow-up', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit issue', exact: true })).toBeFocused()
+  await page.getByRole('link', { name: 'Back to board' }).click()
+  await expect(filter).toHaveValue(sprintId)
+  await expect(page.getByRole('region', { name: /^Done/ }).getByRole('heading', { name: 'Accessibility follow-up' })).toBeVisible()
 })
