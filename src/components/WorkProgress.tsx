@@ -1,18 +1,19 @@
 import { useId } from 'react'
-import type { WorkItem } from '../domain/types'
-import { STATUSES, STATUS_LABELS } from '../domain/workItem'
+import type { CustomStatus, WorkItem } from '../domain/types'
+import { isDone, projectStatuses } from '../domain/workItem'
 
 interface WorkProgressProps {
   items: WorkItem[]
+  customStatuses?: CustomStatus[]
   label: string
   context: string
   compact?: boolean
 }
 
 /** Current item counts, not capacity, effort, or a historical commitment measure. */
-export function WorkProgress({ items, label, context, compact = false }: WorkProgressProps) {
+export function WorkProgress({ items, customStatuses, label, context, compact = false }: WorkProgressProps) {
   const id = useId()
-  const done = items.filter((item) => item.status === 'done').length
+  const done = items.filter((item) => isDone(item.status, customStatuses)).length
   const total = items.length
 
   return (
@@ -31,9 +32,9 @@ export function WorkProgress({ items, label, context, compact = false }: WorkPro
           />
           {!compact && (
             <dl className="status-breakdown" aria-label="Assigned items by status">
-              {STATUSES.map((status) => (
+              {projectStatuses(customStatuses).map(({ id: status, name }) => (
                 <div key={status} data-status={status} data-empty={items.every((item) => item.status !== status)}>
-                  <dt>{STATUS_LABELS[status]}</dt>
+                  <dt>{name}</dt>
                   <dd>{items.filter((item) => item.status === status).length}</dd>
                 </div>
               ))}

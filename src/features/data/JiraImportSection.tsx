@@ -26,11 +26,10 @@ export function JiraImportSection({ announce, confirmation }: {
   const latestRead = useRef(0)
   const project = data.projects.find((candidate) => candidate.id === projectId)
 
-  const plan = preview && project ? planJiraImport(preview.issues, data.workItems, project.id, data.sprints) : null
+  const plan = preview && project ? planJiraImport(preview.issues, data.workItems, project.id, data.sprints, project.customStatuses) : null
   // Notices describe what the import will do: an update that keeps its status (completed sprint) isn't listed.
   const keptKeys = new Set(plan?.updated.filter(({ issue, status }) => status !== issue.status).map(({ issue }) => issue.key))
   const moving = preview ? preview.issues.filter((issue) => !keptKeys.has(issue.key)) : []
-  const unmapped = unmappedStatuses(moving)
   const conflicts = statusConflicts(moving)
 
   async function readFile(event: ChangeEvent<HTMLInputElement>) {
@@ -74,7 +73,7 @@ export function JiraImportSection({ announce, confirmation }: {
       ...(issue.assignee !== undefined && { jiraAssignee: issue.assignee }),
       ...(issue.comments !== undefined && { jiraComments: issue.comments }),
       ...(issue.acceptanceCriteria !== undefined && { acceptanceCriteria: issue.acceptanceCriteria }),
-      status: issue.status ?? 'backlog',
+      status: issue.importedStatus,
     }))
     const updated = plan.updated.map(({ issue, item, status }) => ({
       ...updateWorkItem(item, {
@@ -88,7 +87,7 @@ export function JiraImportSection({ announce, confirmation }: {
       ...(issue.comments !== undefined && { jiraComments: issue.comments }),
       status,
     }))
-    dispatch({ type: 'workItems/imported', added, updated })
+    dispatch({ type: 'workItems/imported', projectId: project.id, newStatuses: plan.newStatuses, added, updated })
     setPreview(null)
     fileInput.current?.focus()
     announce(`Imported ${preview.fileName} into ${project.name}. Added ${added.length} and updated ${updated.length}.`)
@@ -135,11 +134,10 @@ export function JiraImportSection({ announce, confirmation }: {
               {data.projects.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select>
           </div>
-          {unmapped.length > 0 && (
+          {plan && plan.ambiguousKeys.length === 0 && plan.newStatuses.length > 0 && (
             <p className="field-hint">
-              SprintLab doesn’t recognise the Jira {unmapped.length === 1 ? 'status' : 'statuses'}{' '}
-              {unmapped.map((name) => `“${name}”`).join(', ')}, so those issues will be imported to Backlog.
-              Export with “All fields” so the Status Category column is included and they land in the right column.
+              This import will add {plan.newStatuses.length === 1 ? 'a status' : 'statuses'} to {project?.name}{' '}
+              ({plan.newStatuses.map(({ name }) => name).join(', ')}).
             </p>
           )}
           {conflicts.length > 0 && (
@@ -188,11 +186,6 @@ function statusConflicts(issues: JiraIssue[]): { name: string; category: string;
     seen.set(`${name}|${category}`, { name, category, column: STATUS_LABELS[issue.status] })
   }
   return [...seen.values()]
-}
-
-/** Distinct Jira statuses that had no SprintLab match, in file order. */
-function unmappedStatuses(issues: JiraIssue[]): string[] {
-  return [...new Set(issues.flatMap((issue) => (issue.unmappedStatus ? [issue.unmappedStatus] : [])))]
 }
 
 function issueCount(count: number): string {

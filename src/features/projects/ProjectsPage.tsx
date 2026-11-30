@@ -114,7 +114,7 @@ export function ProjectsPage() {
                     {active ? <><span className="state state-active">Active sprint</span> {active.name}</> : 'No active sprint'}
                   </p>
                   {project.description && <p className="project-description">{project.description}</p>}
-                  <WorkProgress items={items} label="Project work" context={project.name} compact />
+                  <WorkProgress items={items} customStatuses={project.customStatuses} label="Project work" context={project.name} compact />
                 </div>
                 {editing.mode === 'none' && (
                   <button

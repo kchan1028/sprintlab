@@ -1,4 +1,4 @@
-import type { Priority, Status, Timestamp, WorkItem, WorkItemType } from './types'
+import type { BuiltInStatus, CustomStatus, Priority, Status, Timestamp, WorkItem, WorkItemType } from './types'
 
 export const WORK_ITEM_TITLE_MAX = 120
 
@@ -95,7 +95,7 @@ export function toWorkItemInput(item: WorkItem): WorkItemInput {
 }
 
 /** Board column order. */
-export const STATUSES: readonly Status[] = ['backlog', 'ready', 'in_progress', 'review', 'done']
+export const STATUSES: readonly BuiltInStatus[] = ['backlog', 'ready', 'in_progress', 'review', 'done']
 
 /** Moves an item to another status. Returns the same object when nothing changes, so no save happens. */
 export function moveWorkItem(item: WorkItem, status: Status, now: Timestamp): WorkItem {
@@ -103,10 +103,31 @@ export function moveWorkItem(item: WorkItem, status: Status, now: Timestamp): Wo
   return { ...item, status, updatedAt: now }
 }
 
-export const STATUS_LABELS: Record<Status, string> = {
+export const STATUS_LABELS: Record<BuiltInStatus, string> = {
   backlog: 'Backlog',
   ready: 'Ready',
   in_progress: 'In Progress',
   review: 'Review',
   done: 'Done',
+}
+
+export function projectStatuses(customStatuses: readonly CustomStatus[] = []) {
+  return [
+    ...STATUSES.map((id) => ({ id, name: STATUS_LABELS[id], category: id })),
+    ...customStatuses,
+  ]
+}
+
+function isCustomStatus(status: Status): status is CustomStatus['id'] {
+  return status.startsWith('custom:')
+}
+
+export function statusLabel(status: Status, customStatuses: readonly CustomStatus[] = []): string {
+  return isCustomStatus(status)
+    ? customStatuses.find(({ id }) => id === status)?.name ?? status
+    : STATUS_LABELS[status]
+}
+
+export function isDone(status: Status, customStatuses: readonly CustomStatus[] = []): boolean {
+  return status === 'done' || customStatuses.some(({ id, category }) => id === status && category === 'done')
 }

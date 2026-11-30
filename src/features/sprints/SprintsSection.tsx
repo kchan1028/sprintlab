@@ -87,7 +87,7 @@ export function SprintsSection({ project, children }: { project: Project; childr
   }
 
   function handleComplete(sprint: Sprint, carryOver: CarryOver) {
-    const result = completeSprint(sprint, data.sprints, data.workItems, carryOver, new Date().toISOString())
+    const result = completeSprint(sprint, data.sprints, data.workItems, carryOver, new Date().toISOString(), project.customStatuses)
     if (!result.ok) {
       setStartError({ sprintId: sprint.id, reason: result.reason })
       return
@@ -114,7 +114,7 @@ export function SprintsSection({ project, children }: { project: Project; childr
 
   function renderSprint(sprint: Sprint) {
     const items = itemsIn(sprint.id)
-    const unfinished = unfinishedItems(sprint, data.workItems)
+    const unfinished = unfinishedItems(sprint, data.workItems, project.customStatuses)
     const startCheck = canStartSprint(sprint, data.sprints)
     const open = panel?.sprintId === sprint.id ? panel.kind : null
     const actions = open === null && (
@@ -181,7 +181,7 @@ export function SprintsSection({ project, children }: { project: Project; childr
 
         {sprint.state === 'active' && (
           <>
-            <WorkProgress items={items} label="Sprint work" context={sprint.name} />
+            <WorkProgress items={items} customStatuses={project.customStatuses} label="Sprint work" context={sprint.name} />
             <details className="sprint-actions" hidden={open !== null}>
               <summary>Sprint actions</summary>
               {actions}
