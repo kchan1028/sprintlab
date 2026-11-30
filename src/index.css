@@ -382,6 +382,33 @@ fieldset.field legend {
   color: var(--bug-text);
 }
 
+.board-order {
+  margin-bottom: var(--space-3);
+}
+.board-order summary {
+  width: fit-content;
+  cursor: pointer;
+}
+.board-order-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.board-order-controls label {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.board-order-controls select {
+  max-width: 100%;
+}
+.board-order-controls button[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .board {
   display: flex;
   flex-wrap: nowrap;

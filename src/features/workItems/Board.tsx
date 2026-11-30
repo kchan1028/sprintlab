@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type FocusEvent } from 'react'
 import { Link } from 'react-router'
-import type { Assignee, CustomStatus, Sprint, WorkItem } from '../../domain/types'
+import type { Assignee, CustomStatus, Sprint, Status, WorkItem } from '../../domain/types'
 import { PRIORITY_LABELS, projectStatuses, TYPE_LABELS } from '../../domain/workItem'
 
 interface BoardProps {
   items: WorkItem[]
   customStatuses?: CustomStatus[]
+  statusOrder?: readonly Status[]
+  onStatusOrderChange?: (order: Status[]) => void
   assignees: Assignee[]
   /** All of the project's sprints; completed ones only appear on items already in them. */
   sprints: Sprint[]
@@ -33,12 +35,33 @@ function revealFocusedColumn(event: FocusEvent<HTMLElement>) {
 export function Board({
   items,
   customStatuses,
+  statusOrder,
+  onStatusOrderChange,
   assignees,
   sprints,
   issueHref,
   activeSprintView = false,
 }: BoardProps) {
-  const columns = projectStatuses(customStatuses)
+  const defaultColumns = projectStatuses(customStatuses)
+  const columnByStatus = new Map(defaultColumns.map((column) => [column.id, column]))
+  const columns = [...new Set([...(statusOrder ?? []), ...columnByStatus.keys()])]
+    .flatMap((status) => columnByStatus.get(status) ?? [])
+  const [selectedStatus, setSelectedStatus] = useState<Status>()
+  const [announcement, setAnnouncement] = useState('')
+  const selectedIndex = Math.max(0, columns.findIndex(({ id }) => id === selectedStatus))
+  const selectedColumn = columns[selectedIndex]
+
+  function moveColumn(direction: -1 | 1) {
+    const position = selectedIndex + direction
+    if (position < 0 || position >= columns.length || !onStatusOrderChange) return
+    const order = columns.map(({ id }) => id)
+    order.splice(selectedIndex, 1)
+    order.splice(position, 0, selectedColumn.id)
+    setSelectedStatus(selectedColumn.id)
+    onStatusOrderChange(order)
+    setAnnouncement(`${selectedColumn.name} moved to position ${position + 1} of ${columns.length}.`)
+  }
+
   const assigneeNames = new Map(assignees.map((person) => [person.id, person.name]))
   const boardRef = useRef<HTMLDivElement>(null)
   const [overflows, setOverflows] = useState(false)
@@ -57,6 +80,25 @@ export function Board({
   }, [items, customStatuses])
   return (
     <>
+    {onStatusOrderChange && (
+      <details className="board-order">
+        <summary>Reorder columns</summary>
+        <div className="board-order-controls">
+          <label>
+            Column
+            <select value={selectedColumn.id} onChange={(event) => {
+              setSelectedStatus(columns[event.target.selectedIndex].id)
+              setAnnouncement('')
+            }}>
+              {columns.map(({ id, name }, index) => <option key={id} value={id}>{index + 1}. {name}</option>)}
+            </select>
+          </label>
+          <button type="button" aria-disabled={selectedIndex === 0} onClick={() => moveColumn(-1)}>Move left</button>
+          <button type="button" aria-disabled={selectedIndex === columns.length - 1} onClick={() => moveColumn(1)}>Move right</button>
+        </div>
+        <p className="visually-hidden" aria-live="polite">{announcement}</p>
+      </details>
+    )}
     <nav aria-label="Board columns" className="board-jump-links" data-active-sprint={activeSprintView} data-overflows={items.length > 0 && overflows} hidden={items.length === 0}>
       {columns.map(({ id: status, name }) => (
         <a key={status} data-empty={items.every((item) => item.status !== status)} href={`#column-${status}`}>
