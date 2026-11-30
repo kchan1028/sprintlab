@@ -90,17 +90,23 @@ function jiraAcceptanceCriteria(cells: readonly string[]): string[] {
 }
 
 function criteriaInCell(cell: string): string[] {
-  const lines = cell.split(/\r\n|\n|\r/).map((line) => line.trim()).filter(Boolean)
-  const parsed = lines.map((line) => {
-    const match = jiraCriterionMarker.exec(line)
-    const text = (match ? match[1] : line).trim()
-    return { item: match !== null, text }
-  }).filter((line) => line.text.length > 0)
-  if (!parsed.some((line) => line.item)) return parsed.map((line) => line.text)
+  const parsed = cell.split(/\r\n|\n|\r/).flatMap((line) => {
+    if (!line.trim()) return [{ boundary: true as const }]
+    const match = jiraCriterionMarker.exec(line.trim())
+    const text = (match ? match[1] : line.trim()).trim()
+    if (!text) return []
+    return [{ boundary: false as const, item: match !== null, indent: /^\s/.test(line), text }]
+  })
+  if (!parsed.some((line) => !line.boundary && line.item)) {
+    return parsed.flatMap((line) => line.boundary ? [] : [line.text])
+  }
   const criteria: string[] = []
+  let boundary = false
   for (const line of parsed) {
-    if (line.item || criteria.length === 0) criteria.push(line.text)
+    if (line.boundary) { boundary = true; continue }
+    if (line.item || criteria.length === 0 || boundary || !line.indent) criteria.push(line.text)
     else criteria[criteria.length - 1] += ` ${line.text}`
+    boundary = false
   }
   return criteria
 }
