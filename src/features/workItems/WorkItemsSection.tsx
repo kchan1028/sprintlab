@@ -7,7 +7,7 @@ import {
   type SprintFilter,
 } from '../../domain/planning'
 import { SPRINT_STATE_LABELS, sortSprints } from '../../domain/sprint'
-import type { Project } from '../../domain/types'
+import type { Project, WorkItem } from '../../domain/types'
 import {
   createWorkItem,
   type WorkItemInput,
@@ -16,6 +16,7 @@ import { useFocusReturn } from '../../lib/useFocusReturn'
 import { useAppData } from '../../state/useAppData'
 import { Board } from './Board'
 import { WorkItemForm } from './WorkItemForm'
+import { WorkItemList } from './WorkItemList'
 
 function now() {
   return new Date().toISOString()
@@ -38,6 +39,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
   const items = data.workItems.filter((w) => w.projectId === project.id)
   const sprints = sortSprints(data.sprints.filter((s) => s.projectId === project.id))
   const active = sprints.find((sprint) => sprint.state === 'active')
+  const listView = searchParams.get('view') === 'list'
   const requestedFilter = searchParams.get('sprint')
   const filter = requestedFilter === null && active
     ? { kind: 'sprint' as const, sprintId: active.id }
@@ -56,6 +58,20 @@ export function WorkItemsSection({ project }: { project: Project }) {
       },
       { replace: true },
     )
+  }
+
+  function setView(view: 'board' | 'list') {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      if (view === 'list') next.set('view', view)
+      else next.delete('view')
+      return next
+    }, { replace: true })
+  }
+
+  function issueHref(item: WorkItem) {
+    const params = searchParams.toString()
+    return `/projects/${encodeURIComponent(project.id)}/issues/${encodeURIComponent(item.id)}${params ? `?${params}` : ''}`
   }
 
   function handleFilterChange(value: string) {
@@ -95,6 +111,10 @@ export function WorkItemsSection({ project }: { project: Project }) {
       )}
 
       <div className="board-toolbar">
+        <div className="work-view-controls" role="group" aria-label="Work item view">
+          <button type="button" aria-pressed={!listView} onClick={() => setView('board')}>Board</button>
+          <button type="button" aria-pressed={listView} onClick={() => setView('list')}>List</button>
+        </div>
         <label htmlFor="sprint-filter">Show</label>
         <select id="sprint-filter" aria-describedby="sprint-filter-help" ref={filterRef} value={filterValue} onChange={(e) => handleFilterChange(e.target.value)}>
           <option value="all">All items</option>
@@ -128,22 +148,27 @@ export function WorkItemsSection({ project }: { project: Project }) {
       <p id="sprint-filter-help" className="visually-hidden">
         Status tracks progress. Sprint groups planned work. No sprint means product backlog.
       </p>
-      <Board
-        key={project.id}
-        items={visibleItems}
-        customStatuses={project.customStatuses}
-        statusOrder={project.boardStatusOrder}
-        onStatusOrderChange={(boardStatusOrder) => {
-          dispatch({ type: 'project/updated', project: { ...project, boardStatusOrder, updatedAt: now() } })
-        }}
-        issueHref={(item) => {
-          const params = searchParams.toString()
-          return `/projects/${encodeURIComponent(project.id)}/issues/${encodeURIComponent(item.id)}${params ? `?${params}` : ''}`
-        }}
-        activeSprintView={activeSprintView}
-        assignees={assignees}
-        sprints={sprints}
-      />
+      {listView ? (
+        visibleItems.length > 0 ? (
+          <WorkItemList items={visibleItems} customStatuses={project.customStatuses} sprints={sprints} issueHref={issueHref} />
+        ) : items.length > 0 ? (
+          <p className="empty-state">No work items match this sprint filter.</p>
+        ) : null
+      ) : (
+        <Board
+          key={project.id}
+          items={visibleItems}
+          customStatuses={project.customStatuses}
+          statusOrder={project.boardStatusOrder}
+          onStatusOrderChange={(boardStatusOrder) => {
+            dispatch({ type: 'project/updated', project: { ...project, boardStatusOrder, updatedAt: now() } })
+          }}
+          issueHref={issueHref}
+          activeSprintView={activeSprintView}
+          assignees={assignees}
+          sprints={sprints}
+        />
+      )}
     </section>
   )
 }

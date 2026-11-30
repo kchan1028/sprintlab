@@ -98,6 +98,33 @@ describe('Sprint planning', () => {
     expect(cardTitles()).toHaveLength(3)
   })
 
+  it('keeps the sprint filter in List view and returns to it from an issue', async () => {
+    const user = userEvent.setup()
+    const app = renderApp('/projects/p1?sprint=s1')
+    await user.click(screen.getByRole('button', { name: 'List' }))
+    expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Show')).toHaveDisplayValue('Sprint 1 (Active)')
+    const list = screen.getByRole('list', { name: 'Work items' })
+    const issue = within(list).getByRole('link', { name: 'Fix crash' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+    expect(list).toHaveTextContent('Status: Backlog')
+    expect(list).toHaveTextContent('Sprint: Sprint 1')
+
+    await user.click(issue)
+    await user.click(screen.getByRole('link', { name: 'Back to list' }))
+    expect(screen.getByLabelText('Show')).toHaveDisplayValue('Sprint 1 (Active)')
+    expect(screen.getByRole('list', { name: 'Work items' })).toHaveTextContent('Fix crash')
+    await user.selectOptions(screen.getByLabelText('Show'), 'Sprint 2 (Planned)')
+    expect(screen.getByText('No work items match this sprint filter.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Board' }))
+    expect(screen.getByLabelText('Show')).toHaveDisplayValue('Sprint 2 (Planned)')
+    expect(screen.getByRole('button', { name: 'Board' })).toHaveAttribute('aria-pressed', 'true')
+    app.unmount()
+
+    renderApp('/projects/p1?sprint=none&view=list')
+    expect(screen.getByRole('list', { name: 'Work items' })).toHaveTextContent('Export data')
+  })
+
   it('reads the filter from the URL so it survives a reload', () => {
     renderApp('/projects/p1?sprint=s1')
     expect(screen.getByLabelText('Show')).toHaveDisplayValue('Sprint 1 (Active)')

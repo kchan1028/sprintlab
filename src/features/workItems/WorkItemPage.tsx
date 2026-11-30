@@ -29,6 +29,7 @@ export function WorkItemPage() {
   const project = data.projects.find((candidate) => candidate.id === projectId)
   const item = data.workItems.find((candidate) => candidate.id === itemId && candidate.projectId === projectId)
   const back = project ? `/projects/${encodeURIComponent(project.id)}${search}` : '/'
+  const backLabel = new URLSearchParams(search).get('view') === 'list' ? 'Back to list' : 'Back to board'
   useDocumentTitle(item?.title ?? 'Issue not found')
 
   useLayoutEffect(() => {
@@ -39,7 +40,7 @@ export function WorkItemPage() {
     return (
       <section>
         <h2 ref={headingRef} tabIndex={-1}>Issue not found</h2>
-        <Link to={back}>{project ? 'Back to board' : 'All projects'}</Link>
+        <Link to={back}>{project ? backLabel : 'All projects'}</Link>
       </section>
     )
   }
@@ -95,7 +96,7 @@ export function WorkItemPage() {
 
   return (
     <section className="issue-page" aria-labelledby="issue-page-heading">
-      <nav aria-label="Breadcrumb"><Link to={back}>Back to board</Link></nav>
+      <nav aria-label="Breadcrumb"><Link to={back}>{backLabel}</Link></nav>
       <header className="issue-page-header">
         <p className="item-meta">{project.name}{item.jiraIssueKey && ` · ${item.jiraIssueKey}`}</p>
         <div className="section-header">
