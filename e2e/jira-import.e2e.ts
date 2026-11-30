@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 // @covers src/features/data/**
 // @covers src/features/workItems/Board.tsx
+// @covers src/index.css
 // @covers src/domain/jiraCsv.ts
 // @covers src/domain/jiraImportPlan.ts
 // @covers src/domain/types.ts
@@ -178,7 +179,7 @@ test('@smoke reimport updates the matching item and keeps its sprint and accepta
   await expect(page.getByRole('heading', { name: '2 issues ready to import from issues.csv' })).toBeVisible()
   await page.getByLabel('Destination project').selectOption({ label: 'Bike calculator' })
   await expect(page.getByText('1 to add and 1 to update.')).toBeVisible()
-  await expect(page.getByText('Matching issues overwrite the fields included in the CSV. Sprint assignments and acceptance criteria are kept.')).toBeVisible()
+  await expect(page.getByText('Matching issues overwrite the fields included in the CSV. Acceptance criteria are replaced when that column is present, and kept when it is absent. Sprint assignments are kept.')).toBeVisible()
   await page.getByRole('button', { name: 'Import Jira issues' }).click()
   await expect(page.getByRole('status')).toHaveText('Imported issues.csv into Bike calculator. Added 1 and updated 1.')
 
@@ -273,7 +274,7 @@ test('@smoke reimport keeps status on a completed sprint and still moves an acti
   await page.getByLabel('Destination project').selectOption({ label: 'Bike calculator' })
   await expect(page.getByText('0 to add and 2 to update.')).toBeVisible()
   await expect(page.getByText(
-    'Matching issues overwrite the fields included in the CSV. Sprint assignments and acceptance criteria are kept. Items in completed sprints keep their current status.',
+    'Matching issues overwrite the fields included in the CSV. Acceptance criteria are replaced when that column is present, and kept when it is absent. Sprint assignments are kept. Items in completed sprints keep their current status.',
   )).toBeVisible()
   await page.getByRole('button', { name: 'Import Jira issues' }).click()
   await expect(page.getByRole('status')).toHaveText('Imported issues.csv into Bike calculator. Added 0 and updated 2.')
@@ -650,4 +651,188 @@ test('@smoke Jira import confirmation sits in the import section and the live re
   await expect(jira.getByRole('status')).toHaveCount(0)
   await expect(confirmation).toBeAttached()
   await expect(confirmation).toHaveText('')
+})
+
+test('@smoke a Jira acceptance-criteria column is saved, shown on the board, and replaced only when that column is present', async ({ page }) => {
+  const existing = workItem({
+    id: 'w-legacy',
+    title: 'Old brakes',
+    description: 'Keep my notes',
+    acceptanceCriteria: ['Hand written'],
+    jiraIssueKey: 'BIKE-53',
+  })
+  await seed(page, appData({
+    projects: [project('p1', 'Bike calculator')],
+    workItems: [existing],
+  }))
+  await page.goto('/data')
+  await expect(page.locator('#jira-import-help')).toHaveText(
+    "Add or update Jira issues in a SprintLab project. In Jira, export CSV (All fields) using commas. Comments are saved on the work item, separate from its description. An Acceptance Criteria column is saved as the work item's acceptance criteria.",
+  )
+
+  const criteriaCsv = [
+    'Summary,Issue key,Description,Custom field (Acceptance Criteria) [customfield_10034],Acceptance Criteria',
+    'Fix brakes,BIKE-1,Pad worn,"* Stops safely',
+    '  in traffic',
+    '- [x] Keeps the notes',
+    '- [ ]',
+    '* ',
+    '#",From the other column',
+    'Check tires,BIKE-2,Notes,,',
+    'Plain line,BIKE-3,,"Given a rider, they can save",',
+    'Split lines,BIKE-4,,"* Stops safely',
+    'Keeps the notes',
+    '',
+    '  Still separate",',
+    'Checkbox text,BIKE-5,,* [x]=0 is accepted,',
+    'Markers only,BIKE-6,,"*',
+    '#",',
+    'Before marker,BIKE-7,,"First criterion',
+    '  Second criterion',
+    '* Third criterion",',
+    'Replace mine,BIKE-53,New text,* Fresh criterion,',
+  ].join('\n')
+
+  await uploadCsv(page, 'issues.csv', criteriaCsv)
+  await expect(page.getByRole('heading', { name: '8 issues ready to import from issues.csv' })).toBeVisible()
+  await page.getByLabel('Destination project').selectOption({ label: 'Bike calculator' })
+  await expect(page.getByText('7 to add and 1 to update.')).toBeVisible()
+  await expect(page.getByText('Acceptance criteria are replaced when that column is present, and kept when it is absent.')).toBeVisible()
+  await page.getByRole('button', { name: 'Import Jira issues' }).click()
+  await expect(page.getByRole('status')).toHaveText('Imported issues.csv into Bike calculator. Added 7 and updated 1.')
+
+  const saved = JSON.parse((await storedRaw(page)) ?? 'null')
+  const byKey = (key: string) => saved.workItems.find((item: { jiraIssueKey: string }) => item.jiraIssueKey === key)
+  expect(byKey('BIKE-1')).toMatchObject({
+    description: 'Jira issue BIKE-1\n\nPad worn',
+    acceptanceCriteria: ['Stops safely in traffic', 'Keeps the notes', 'From the other column'],
+    status: 'backlog',
+    sprintId: null,
+  })
+  expect(byKey('BIKE-1').description).not.toContain('Stops safely')
+  expect(byKey('BIKE-1').description).not.toContain('From the other column')
+  expect(byKey('BIKE-2')).toMatchObject({
+    description: 'Jira issue BIKE-2\n\nNotes',
+    acceptanceCriteria: [],
+  })
+  expect(byKey('BIKE-3').acceptanceCriteria).toEqual(['Given a rider, they can save'])
+  expect(byKey('BIKE-4').acceptanceCriteria).toEqual(['Stops safely', 'Keeps the notes', 'Still separate'])
+  expect(byKey('BIKE-5').acceptanceCriteria).toEqual(['[x]=0 is accepted'])
+  expect(byKey('BIKE-6').acceptanceCriteria).toEqual([])
+  expect(byKey('BIKE-7').acceptanceCriteria).toEqual(['First criterion', 'Second criterion', 'Third criterion'])
+  expect(byKey('BIKE-53')).toMatchObject({
+    id: 'w-legacy',
+    title: 'Replace mine',
+    description: 'Jira issue BIKE-53\n\nNew text',
+    acceptanceCriteria: ['Fresh criterion'],
+    priority: 'medium',
+    type: 'story',
+    sprintId: null,
+  })
+  expect(byKey('BIKE-53').description).not.toContain('Fresh criterion')
+  expect(byKey('BIKE-53').description).not.toContain('Hand written')
+
+  await page.goto('/projects/p1')
+  const card = (title: string) => page.getByRole('region', { name: /^Backlog/ }).getByRole('listitem').filter({
+    has: page.getByRole('heading', { name: title, exact: true }),
+  })
+  const brakes = card('Fix brakes')
+  await expect(brakes.getByText('3 acceptance criteria', { exact: true })).toBeVisible()
+  await brakes.getByText('Details and sprint').click()
+  const criteriaHeading = brakes.getByRole('heading', { name: 'Acceptance criteria', level: 5 })
+  await expect(criteriaHeading).toBeVisible()
+  await expect(criteriaHeading).toHaveCSS('margin-top', '8px')
+  await expect(criteriaHeading).toHaveCSS('margin-bottom', '4px')
+  await expect(criteriaHeading).toHaveCSS('font-size', '14px')
+  await expect(brakes.locator('.item-criteria li')).toHaveText([
+    'Stops safely in traffic',
+    'Keeps the notes',
+    'From the other column',
+  ])
+  await expect(brakes.locator('p.item-description')).toHaveText('Jira issue BIKE-1\n\nPad worn')
+  await expect(brakes.getByText('- [x]')).toHaveCount(0)
+  await expect(brakes.getByText('* Stops safely')).toHaveCount(0)
+
+  const tires = card('Check tires')
+  await expect(tires.getByText(/\d+ acceptance criteria/)).toHaveCount(0)
+  await tires.getByText('Details and sprint').click()
+  await expect(tires.getByRole('heading', { name: 'Acceptance criteria', level: 5 })).toBeVisible()
+  await expect(tires.getByText('No acceptance criteria yet.', { exact: true })).toBeVisible()
+  await expect(tires.locator('p.item-description')).toHaveText('Jira issue BIKE-2\n\nNotes')
+
+  const checkbox = card('Checkbox text')
+  await expect(checkbox.getByText('1 acceptance criterion', { exact: true })).toBeVisible()
+  await checkbox.getByText('Details and sprint').click()
+  await expect(checkbox.locator('.item-criteria li')).toHaveText(['[x]=0 is accepted'])
+
+  const markers = card('Markers only')
+  await markers.getByText('Details and sprint').click()
+  await expect(markers.getByText('No acceptance criteria yet.', { exact: true })).toBeVisible()
+  await expect(markers.locator('.item-criteria li')).toHaveCount(0)
+
+  const beforeMarker = card('Before marker')
+  await beforeMarker.getByText('Details and sprint').click()
+  await expect(beforeMarker.locator('.item-criteria li')).toHaveText([
+    'First criterion',
+    'Second criterion',
+    'Third criterion',
+  ])
+
+  const replaced = card('Replace mine')
+  await expect(replaced.getByText('1 acceptance criterion', { exact: true })).toBeVisible()
+  await replaced.getByText('Details and sprint').click()
+  await expect(replaced.locator('.item-criteria li')).toHaveText(['Fresh criterion'])
+  await expect(replaced.getByText('Hand written')).toHaveCount(0)
+  await expect(replaced.locator('p.item-description')).toHaveText('Jira issue BIKE-53\n\nNew text')
+
+  await page.reload()
+  await card('Fix brakes').getByText('Details and sprint').click()
+  await expect(card('Fix brakes').getByText('Stops safely in traffic', { exact: true })).toBeVisible()
+
+  await page.goto('/data')
+  await uploadCsv(page, 'title-only.csv', 'Summary,Issue key\nReplace mine,BIKE-53')
+  await page.getByLabel('Destination project').selectOption({ label: 'Bike calculator' })
+  await expect(page.getByText('0 to add and 1 to update.')).toBeVisible()
+  await expect(page.getByText('Acceptance criteria are replaced when that column is present, and kept when it is absent.')).toBeVisible()
+  await page.getByRole('button', { name: 'Import Jira issues' }).click()
+  await expect(page.getByRole('status')).toHaveText('Imported title-only.csv into Bike calculator. Added 0 and updated 1.')
+
+  const kept = JSON.parse((await storedRaw(page)) ?? 'null')
+  const keptItem = kept.workItems.find((item: { id: string }) => item.id === 'w-legacy')
+  expect(keptItem).toMatchObject({
+    title: 'Replace mine',
+    description: 'Jira issue BIKE-53\n\nNew text',
+    acceptanceCriteria: ['Fresh criterion'],
+  })
+  expect(kept.workItems.find((item: { jiraIssueKey: string }) => item.jiraIssueKey === 'BIKE-1').acceptanceCriteria).toEqual([
+    'Stops safely in traffic',
+    'Keeps the notes',
+    'From the other column',
+  ])
+
+  await uploadCsv(page, 'cleared.csv', 'Summary,Issue key,Acceptance Criteria\nReplace mine,BIKE-53,')
+  await expect(page.getByText('0 to add and 1 to update.')).toBeVisible()
+  await page.getByRole('button', { name: 'Import Jira issues' }).click()
+  await expect(page.getByRole('status')).toHaveText('Imported cleared.csv into Bike calculator. Added 0 and updated 1.')
+
+  const cleared = JSON.parse((await storedRaw(page)) ?? 'null')
+  expect(cleared.workItems.find((item: { id: string }) => item.id === 'w-legacy')).toMatchObject({
+    description: 'Jira issue BIKE-53\n\nNew text',
+    acceptanceCriteria: [],
+  })
+  expect(cleared.workItems.find((item: { jiraIssueKey: string }) => item.jiraIssueKey === 'BIKE-1').acceptanceCriteria).toEqual([
+    'Stops safely in traffic',
+    'Keeps the notes',
+    'From the other column',
+  ])
+
+  await page.goto('/projects/p1')
+  const clearedCard = card('Replace mine')
+  await expect(clearedCard.getByText('1 acceptance criterion')).toHaveCount(0)
+  await clearedCard.getByText('Details and sprint').click()
+  await expect(clearedCard.getByRole('heading', { name: 'Acceptance criteria', level: 5 })).toBeVisible()
+  await expect(clearedCard.getByText('No acceptance criteria yet.', { exact: true })).toBeVisible()
+  await expect(clearedCard.getByText('Fresh criterion')).toHaveCount(0)
+  await card('Fix brakes').getByText('Details and sprint').click()
+  await expect(card('Fix brakes').getByText('Stops safely in traffic', { exact: true })).toBeVisible()
 })

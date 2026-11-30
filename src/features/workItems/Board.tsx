@@ -145,7 +145,8 @@ export function Board({
                           <p className="item-description">{item.description}</p>
                         </>
                       )}
-                      {activeSprintView && <><h5>Acceptance criteria</h5>{criteria}</>}
+                      <h5>Acceptance criteria</h5>
+                      {criteria}
                       {item.jiraComments && item.jiraComments.length > 0 && (
                         <>
                           <h5>Jira comments</h5>
@@ -154,7 +155,7 @@ export function Board({
                           </ul>
                         </>
                       )}
-                      {activeSprintView ? assignment : criteria}
+                      {activeSprintView && assignment}
                     </>
                   )
                   return (

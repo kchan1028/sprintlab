@@ -129,6 +129,8 @@ describe('Board', () => {
     await user.click(within(exportCard).getByText('Details and sprint'))
     expect(within(exportCard).getByRole('heading', { name: 'Jira comments' })).toBeInTheDocument()
     expect(within(exportCard).getByText(/Looks good/)).toBeInTheDocument()
+    expect(within(exportCard).getByRole('heading', { name: 'Acceptance criteria', level: 5 })).toBeInTheDocument()
+    expect(within(exportCard).getByText('No acceptance criteria yet.')).toBeInTheDocument()
 
     const crashCard = screen.getByRole('heading', { name: 'Fix crash' }).closest('li')
     if (!crashCard) throw new Error('expected the Fix crash card')

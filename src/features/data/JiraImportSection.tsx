@@ -73,6 +73,7 @@ export function JiraImportSection({ announce, confirmation }: {
       jiraIssueKey: issue.key,
       ...(issue.assignee !== undefined && { jiraAssignee: issue.assignee }),
       ...(issue.comments !== undefined && { jiraComments: issue.comments }),
+      ...(issue.acceptanceCriteria !== undefined && { acceptanceCriteria: issue.acceptanceCriteria }),
       status: issue.status ?? 'backlog',
     }))
     const updated = plan.updated.map(({ issue, item, status }) => ({
@@ -81,7 +82,7 @@ export function JiraImportSection({ announce, confirmation }: {
         ...issue.input,
         description: jiraImportDescription(issue, item.description),
       }, now),
-      acceptanceCriteria: item.acceptanceCriteria,
+      acceptanceCriteria: issue.acceptanceCriteria ?? item.acceptanceCriteria,
       jiraIssueKey: issue.key,
       ...(issue.assignee !== undefined && { jiraAssignee: issue.assignee }),
       ...(issue.comments !== undefined && { jiraComments: issue.comments }),
@@ -97,7 +98,7 @@ export function JiraImportSection({ announce, confirmation }: {
   return (
     <section className="data-section" aria-labelledby="jira-import-heading">
       <h3 id="jira-import-heading">Import from Jira</h3>
-      <p id="jira-import-help">Add or update Jira issues in a SprintLab project. In Jira, export CSV (All fields) using commas. Comments are saved on the work item, separate from its description.</p>
+      <p id="jira-import-help">Add or update Jira issues in a SprintLab project. In Jira, export CSV (All fields) using commas. Comments are saved on the work item, separate from its description. An Acceptance Criteria column is saved as the work item's acceptance criteria.</p>
       {data.projects.length === 0 ? (
         <p><Link to="/">Create a project</Link> to import its first issues.</p>
       ) : (
@@ -161,7 +162,7 @@ export function JiraImportSection({ announce, confirmation }: {
                 <p>{plan.added.length} to add and {plan.updated.length} to update.</p>
               )}
               {plan.updated.length > 0 && (
-                <p>Matching issues overwrite the fields included in the CSV. Sprint assignments and acceptance criteria are kept. Items in completed sprints keep their current status.</p>
+                <p>Matching issues overwrite the fields included in the CSV. Acceptance criteria are replaced when that column is present, and kept when it is absent. Sprint assignments are kept. Items in completed sprints keep their current status.</p>
               )}
             </div>
           )}

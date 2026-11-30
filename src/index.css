@@ -878,7 +878,7 @@ button.item-title-button {
   overflow-wrap: anywhere;
 }
 
-.item-reading h5 {
+.item-details h5 {
   margin: var(--space-2) 0 var(--space-1);
   font-size: 0.875rem;
 }

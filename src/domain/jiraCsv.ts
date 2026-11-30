@@ -7,6 +7,11 @@ export interface JiraIssue {
   fullSummary?: string
   /** Present when the CSV has Comment columns, including an empty list when every cell is blank. */
   comments?: string[]
+  /**
+   * Present when the CSV has an Acceptance Criteria column, including an empty list when the cell is blank.
+   * Absent when that column is missing, so a reimport leaves criteria written in SprintLab alone.
+   */
+  acceptanceCriteria?: string[]
   status?: Status
   /** The CSV's status when neither its name nor its Status Category is known, so it became Backlog. */
   unmappedStatus?: string
@@ -74,6 +79,51 @@ export function jiraStatus(name: string, category = ''): { status: Status; known
 /** Jira writes each comment as `created;author;body`. The body may contain semicolons. */
 const jiraCommentTime = /^\d{1,4}[/.-][A-Za-z0-9]{1,9}[/.-]\d{1,4}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?(?: ?[AP]M)?)?$/i
 
+/** `Acceptance Criteria` or Jira’s `Custom field (Acceptance Criteria)`, with an optional field id. */
+const jiraCriteriaColumn = /^acceptance criteria$|^custom field \(acceptance criteria\)(?:\s*\[[^\]]+\])?$/
+
+const jiraCriterionMarker = /^(?:[*#]+|[-+•]|\d{1,3}[.)])\s+(?:(?:\[[ xX]\])(?:\s+|$))?(.*)$/
+const jiraBareMarker = /^(?:[*#]+|[-+•]|\d{1,3}[.)])$/
+
+/** One criterion per line. Jira list markers (`*`, `#`, nested runs) and checklist boxes are labels, not part of the criterion. An empty marker is dropped. An indented line continues only the list item directly above it. */
+function jiraAcceptanceCriteria(cells: readonly string[]): string[] {
+  return cells.flatMap(criteriaInCell)
+}
+
+type CriterionLine =
+  | { boundary: true }
+  | { boundary: false; item: boolean; indent: boolean; text: string }
+
+function criteriaInCell(cell: string): string[] {
+  const parsed: CriterionLine[] = []
+  for (const line of cell.split(/\r\n|\n|\r/)) {
+    if (!line.trim()) {
+      parsed.push({ boundary: true })
+      continue
+    }
+    const match = jiraCriterionMarker.exec(line.trimStart())
+    const text = (match ? match[1] : line.trim()).trim()
+    if ((match && !text) || jiraBareMarker.test(line.trim())) {
+      parsed.push({ boundary: true })
+      continue
+    }
+    if (!text) continue
+    parsed.push({ boundary: false, item: match !== null, indent: /^\s/.test(line), text })
+  }
+  if (!parsed.some((line) => !line.boundary && line.item)) {
+    return parsed.flatMap((line) => line.boundary ? [] : [line.text])
+  }
+  const criteria: string[] = []
+  let openList = false
+  for (const line of parsed) {
+    if (line.boundary) { openList = false; continue }
+    if (line.item) { criteria.push(line.text); openList = true; continue }
+    if (openList && line.indent) criteria[criteria.length - 1] += ` ${line.text}`
+    else { criteria.push(line.text); openList = false }
+  }
+  return criteria
+}
+
 function formatJiraComment(raw: string): string {
   const text = raw.trim()
   const authorAt = text.indexOf(';')
@@ -120,6 +170,7 @@ export function checkJiraCsv(text: string): JiraCheck {
 
   const description = columns.indexOf('description')
   const comments = columns.flatMap((name, index) => name === 'comment' ? [index] : [])
+  const criteria = columns.flatMap((name, index) => jiraCriteriaColumn.test(name) ? [index] : [])
   const issueType = columns.indexOf('issue type')
   const priority = columns.indexOf('priority')
   const status = columns.indexOf('status')
@@ -147,6 +198,9 @@ export function checkJiraCsv(text: string): JiraCheck {
     const commentText = comments.length
       ? comments.map((column) => formatJiraComment(row[column] ?? '')).filter(Boolean)
       : undefined
+    const criteriaText = criteria.length
+      ? jiraAcceptanceCriteria(criteria.map((column) => row[column] ?? ''))
+      : undefined
     if (description >= 0) {
       input.description = [
         'Jira issue ' + issueKey,
@@ -163,6 +217,7 @@ export function checkJiraCsv(text: string): JiraCheck {
       key: normalizedKey,
       ...(shortenTitle && description < 0 ? { fullSummary } : {}),
       ...(commentText !== undefined && { comments: commentText }),
+      ...(criteriaText !== undefined && { acceptanceCriteria: criteriaText }),
       ...(assignee >= 0 && { assignee: row[assignee].trim() || null }),
       input,
       status: mapped?.status,

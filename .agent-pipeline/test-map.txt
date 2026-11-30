@@ -44,6 +44,7 @@ src/features/workItems/WorkItemsSection.tsx=e2e/issue-page.e2e.ts
 src/features/workItems/WorkItemsSection.tsx=e2e/story-export.e2e.ts
 src/index.css=e2e/issue-inspector.e2e.ts
 src/index.css=e2e/issue-page.e2e.ts
+src/index.css=e2e/jira-import.e2e.ts
 src/index.css=e2e/palette.e2e.ts
 src/index.css=e2e/platform.e2e.ts
 src/index.css=e2e/sprint-board.e2e.ts
