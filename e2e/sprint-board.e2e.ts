@@ -478,16 +478,32 @@ test('focusing a card scrolls its column into the board', async ({ page }) => {
   })
 })
 
-test('focusing a card stays put when the column has no scrollIntoView', async ({ page }) => {
+test('focusing a card does not throw when its column has no scrollIntoView', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openDemo(page)
+  await expect(page.locator('.board-column[data-status="done"]')).toBeVisible()
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(String(error)))
 
+  await page.evaluate(`document.querySelector('.board').scrollLeft = 0`)
+  expect(await page.evaluate(columnFitsInBoard('done'))).toBe(false)
   await page.locator('.board-column[data-status="done"]').evaluate('column => { Object.defineProperty(column, "scrollIntoView", { configurable: true, value: undefined }) }')
-  const link = page.locator('.board-column[data-status="done"] .card-link')
-  await link.focus()
-  await expect(link).toBeFocused()
+  const focused = await page.evaluate(`(() => {
+    const link = document.querySelector('.board-column[data-status="done"] .card-link')
+    const board = link.closest('.board')
+    const before = board.scrollLeft
+    try {
+      link.focus({ preventScroll: true })
+    } catch (error) {
+      return { error: String(error), before, after: board.scrollLeft, focused: false }
+    }
+    return { error: '', before, after: board.scrollLeft, focused: document.activeElement === link }
+  })()`) as { error: string; before: number; after: number; focused: boolean }
+  expect(focused.error).toBe('')
+  expect(focused.focused).toBe(true)
+  expect(focused.before).toBe(0)
+  expect(focused.after).toBeGreaterThan(0)
   expect(errors).toEqual([])
+  expect(await page.evaluate(columnFitsInBoard('done'))).toBe(true)
   expect(await page.evaluate(boardRow())).toMatchObject({ oneRow: true, scrolls: true, pageOverflow: false, visible: 3 })
 })
