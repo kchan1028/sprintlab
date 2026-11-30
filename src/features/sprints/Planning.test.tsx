@@ -57,6 +57,7 @@ describe('Sprint planning', () => {
     renderApp('/projects/p1?sprint=all')
     await userEvent.selectOptions(screen.getByLabelText('Sprint for Export data'), 'Sprint 2 (Planned)')
     expect(stored('w1')?.sprintId).toBe('s2')
+    await userEvent.click(screen.getByRole('link', { name: 'Sprints' }))
     expect(within(screen.getByRole('region', { name: 'Upcoming sprints' })).getByRole('heading', { name: 'Sprint 2 Planned' }).closest('li')).toHaveTextContent(
       '1 item',
     )
@@ -116,14 +117,16 @@ describe('Sprint planning', () => {
 
 
 describe('Focused workspace', () => {
-  it('opens on the active sprint and keeps completed history collapsed after the board', () => {
+  it('opens the active sprint board and keeps completed history collapsed on the Sprints page', async () => {
     renderApp('/projects/p1')
     expect(cardTitles()).toEqual(['Fix crash'])
     expect(screen.getByLabelText('Show')).toHaveDisplayValue('Sprint 1 (Active)')
+    expect(screen.queryByRole('region', { name: 'Sprints' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'Sprints' }))
+    expect(screen.queryByRole('region', { name: 'Board' })).not.toBeInTheDocument()
     const current = screen.getByRole('region', { name: 'Sprints' })
     const upcoming = screen.getByRole('region', { name: 'Upcoming sprints' })
-    expect(current.compareDocumentPosition(board()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(board().compareDocumentPosition(upcoming) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(current.compareDocumentPosition(upcoming) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByText('Completed sprints (1)').closest('details')).not.toHaveAttribute('open')
   })
 

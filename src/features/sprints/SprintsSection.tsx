@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState } from 'react'
+import { Link } from 'react-router'
 import {
   completeSprint,
   nextPlannedSprint,
@@ -7,6 +8,7 @@ import {
   type CarryOver,
   type SprintNotes,
 } from '../../domain/completion'
+import { filterToParam } from '../../domain/planning'
 import { formatDateRange, toDateString } from '../../domain/dates'
 import {
   SPRINT_STATE_LABELS,
@@ -39,7 +41,7 @@ function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`
 }
 
-export function SprintsSection({ project, children }: { project: Project; children?: ReactNode }) {
+export function SprintsSection({ project, boardPath }: { project: Project; boardPath: string }) {
   const { data, dispatch } = useAppData()
   const [creating, setCreating] = useState<'current' | 'upcoming' | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -182,6 +184,11 @@ export function SprintsSection({ project, children }: { project: Project; childr
         {sprint.state === 'active' && (
           <>
             <WorkProgress items={items} customStatuses={project.customStatuses} label="Sprint work" context={sprint.name} />
+            <div className="sprint-board-link">
+              <Link to={{ pathname: boardPath, search: new URLSearchParams({
+                sprint: filterToParam({ kind: 'sprint', sprintId: sprint.id }),
+              }).toString() }}>View sprint board</Link>
+            </div>
             <details className="sprint-actions" hidden={open !== null}>
               <summary>Sprint actions</summary>
               {actions}
@@ -264,7 +271,6 @@ export function SprintsSection({ project, children }: { project: Project; childr
           <p className="empty-state">{sprints.length === 0 ? 'No sprints yet. Create one to plan a week of work.' : 'No active sprint. Start an upcoming sprint below, or create one.'}</p>
         )}
       </section>
-      {children}
       {(active.length > 0 || planned.length > 0 || creating === 'upcoming') && (
         <section aria-labelledby="upcoming-heading" className="sprints sprint-planning">
           <div className="section-header">
