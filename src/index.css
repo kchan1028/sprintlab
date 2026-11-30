@@ -461,6 +461,7 @@ fieldset.field legend {
 }
 
 .card {
+  position: relative;
   background-color: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -494,8 +495,8 @@ fieldset.field legend {
   align-items: center;
   gap: var(--space-2);
 }
-.card-control-label { display: block; font-size: 0.875rem; color: var(--muted); }
 .card-actions select {
+  position: relative;
   flex: 0 1 auto;
   width: auto;
   min-width: 0;
@@ -505,11 +506,7 @@ fieldset.field legend {
 @media (43.75em < width <= 80em) {
   .card-actions select { flex: 1 1 10.5rem; min-width: min(100%, 10.5rem); }
 }
-.card-assignment select { width: 100%; min-width: 0; }
 .card-sprint { font-size: 0.875rem; color: var(--muted); margin: var(--space-1) 0 var(--space-2); overflow-wrap: anywhere; }
-.item-details { margin-top: var(--space-1); font-size: 0.875rem; }
-.item-details summary { color: var(--accent); }
-.card-assignment { display: grid; gap: var(--space-1); margin-block: var(--space-2) var(--space-3); }
 .item-description { white-space: pre-wrap; }
 .item-criteria { padding-left: var(--space-4); display: grid; gap: var(--space-2); }
 
@@ -834,62 +831,17 @@ dialog h1 { font-size: 1.25rem; margin-top: 0; }
   padding-bottom: var(--space-2);
 }
 
-button.item-title-button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-.item-title-button[aria-expanded='false'] span {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-}
-
-.item-title-button::after {
+/* The title link covers the card while the status select stays independently clickable. */
+.card-link::after {
   content: '';
-  flex: none;
-  width: 0.42rem;
-  height: 0.42rem;
-  margin-inline-end: var(--space-1);
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
 }
-
-.item-title-button[aria-expanded='true']::after {
-  transform: rotate(225deg);
-}
-
-.card:has(.item-title-button) .card-actions {
-  margin-top: var(--space-2);
-}
-
-.item-reading {
-  border-top: 1px solid var(--border);
-  margin-top: var(--space-3);
-  padding-top: var(--space-1);
-  overflow-wrap: anywhere;
-}
-
-.item-details h5 {
-  margin: var(--space-2) 0 var(--space-1);
-  font-size: 0.875rem;
-}
-
-.item-reading p {
-  margin: 0 0 var(--space-2);
-}
+.card-link:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card:has(.card-link:hover) { border-color: var(--accent); }
+.card-topline + .card-actions,
+.item-meta + .card-actions { margin-top: var(--space-2); }
 
 .move-feedback {
   flex-basis: 100%;
@@ -930,89 +882,12 @@ button.item-title-button {
 
 }
 
-.issue-inspector:not([hidden]) {
-  position: fixed;
-  inset: var(--space-4) var(--space-4) var(--space-4) auto;
-  z-index: 5;
-  width: min(30rem, calc(100vw - 2rem));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  margin: 0;
-  padding: 0 var(--space-4) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 22%);
-}
-
-.issue-inspector-header {
-  border-bottom: 1px solid var(--border);
-  margin-bottom: var(--space-3);
-  padding-bottom: var(--space-3);
-}
-
-.issue-inspector-nav {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  gap: var(--space-2);
-  padding-block: var(--space-3);
-  background: var(--surface);
-}
-
-.issue-inspector-nav button:last-child {
-  margin-inline-start: auto;
-}
-
-.issue-inspector-title {
-  font-weight: 700;
-  font-size: 1.375rem;
-  line-height: 1.25;
-  text-wrap: wrap;
-}
-
-.issue-inspector-status {
+.issue-page-status {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-3);
-}
-
-.issue-inspector-status + .move-feedback {
-  margin-top: var(--space-2);
-}
-
-@media (max-width: 43.75em) {
-  .issue-inspector:not([hidden]) {
-    inset: auto 0 0;
-    width: 100%;
-    max-height: 78dvh;
-    border-radius: 12px 12px 0 0;
-    padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
-  }
-}
-
-.issue-inspector .item-form {
-  padding: var(--space-3) 0 0;
-  margin: 0;
-  border: 0;
-}
-
-.issue-inspector .item-form > .actions {
-  position: sticky;
-  bottom: 0;
-  padding-block: var(--space-2);
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-}
-
-.issue-page-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding-inline: var(--space-2);
 }
 
 .issue-page {
@@ -1085,7 +960,4 @@ button.item-title-button {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .issue-inspector-nav {
-    flex-wrap: wrap;
-  }
 }

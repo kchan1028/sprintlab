@@ -46,35 +46,38 @@ afterEach(() => {
 
 describe('Sprint planning', () => {
   it('offers only planned and active sprints, plus No sprint', () => {
-    renderApp('/projects/p1?sprint=all')
-    const options = within(screen.getByLabelText('Sprint for Export data'))
+    renderApp('/projects/p1/issues/w1?sprint=all')
+    const options = within(screen.getByLabelText('Sprint'))
       .getAllByRole('option')
       .map((o) => o.textContent)
     expect(options).toEqual(['No sprint', 'Sprint 1 (Active)', 'Sprint 2 (Planned)'])
   })
 
   it('assigns an item to a sprint and saves it', async () => {
-    renderApp('/projects/p1?sprint=all')
-    await userEvent.selectOptions(screen.getByLabelText('Sprint for Export data'), 'Sprint 2 (Planned)')
+    renderApp('/projects/p1/issues/w1?sprint=all')
+    await userEvent.selectOptions(screen.getByLabelText('Sprint'), 'Sprint 2 (Planned)')
     expect(stored('w1')?.sprintId).toBe('s2')
+    await userEvent.click(screen.getByRole('link', { name: 'Back to board' }))
     expect(within(screen.getByRole('region', { name: 'Upcoming sprints' })).getByRole('heading', { name: 'Sprint 2 Planned' }).closest('li')).toHaveTextContent(
       '1 item',
     )
   })
 
   it('removes an item from a sprint', async () => {
-    renderApp('/projects/p1?sprint=all')
-    await userEvent.selectOptions(screen.getByLabelText('Sprint for Fix crash'), 'No sprint')
+    renderApp('/projects/p1/issues/w2?sprint=all')
+    await userEvent.selectOptions(screen.getByLabelText('Sprint'), 'No sprint')
     expect(stored('w2')?.sprintId).toBeNull()
   })
 
-  it('shows a completed sprint on its items but does not let anything be reassigned to it', () => {
-    renderApp('/projects/p1?sprint=all')
-    const select = screen.getByLabelText('Sprint for Old work')
+  it('shows a completed sprint on its items but does not let anything be reassigned to it', async () => {
+    renderApp('/projects/p1/issues/w3?sprint=all')
+    const select = screen.getByLabelText('Sprint')
     expect(select).toHaveDisplayValue('Sprint 0 (Completed)')
     expect(within(select).getByRole('option', { name: 'Sprint 0 (Completed)' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('link', { name: 'Back to board' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Export data' }))
     expect(
-      within(screen.getByLabelText('Sprint for Export data')).queryByRole('option', { name: /Sprint 0/ }),
+      within(screen.getByLabelText('Sprint')).queryByRole('option', { name: /Sprint 0/ }),
     ).not.toBeInTheDocument()
   })
 
@@ -106,11 +109,13 @@ describe('Sprint planning', () => {
     expect(cardTitles()).toHaveLength(3)
   })
 
-  it('moves focus to the filter when an assigned item leaves the filtered view', async () => {
-    renderApp('/projects/p1?sprint=s1')
-    await userEvent.selectOptions(screen.getByLabelText('Sprint for Fix crash'), 'No sprint')
+  it('keeps the sprint filter when returning after unassigning an issue', async () => {
+    renderApp('/projects/p1/issues/w2?sprint=s1')
+    await userEvent.selectOptions(screen.getByLabelText('Sprint'), 'No sprint')
+    expect(screen.getByLabelText('Sprint')).toHaveFocus()
+    await userEvent.click(screen.getByRole('link', { name: 'Back to board' }))
     expect(cardTitles()).toEqual([])
-    expect(screen.getByLabelText('Show')).toHaveFocus()
+    expect(screen.getByLabelText('Show')).toHaveDisplayValue('Sprint 1 (Active)')
   })
 })
 

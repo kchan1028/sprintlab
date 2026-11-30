@@ -102,7 +102,8 @@ describe('Work items', () => {
     await user.type(screen.getByLabelText('Title (required)'), 'Old title')
     await user.click(screen.getByRole('button', { name: 'Create work item' }))
 
-    await user.click(screen.getByRole('button', { name: 'Edit Old title' }))
+    await user.click(screen.getByRole('link', { name: 'Old title' }))
+    await user.click(screen.getByRole('button', { name: 'Edit issue' }))
     const title = screen.getByLabelText('Title (required)')
     await user.clear(title)
     await user.type(title, 'New title')
