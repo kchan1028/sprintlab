@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // @covers src/features/workItems/Board.tsx
+// @covers src/features/workItems/WorkItemPage.tsx
+// @covers src/features/workItems/WorkItemsSection.tsx
 // @covers src/index.css
 
 const NOW = '2026-11-01T00:00:00.000Z'
@@ -175,6 +177,7 @@ test('the issue inspector sits on the right on a wide screen and on the bottom o
   expect(wide!.width).toBeCloseTo(480, 0)
   expect(wide!.x).toBeCloseTo(1280 - 16 - 480, 0)
   expect(wide!.y).toBeCloseTo(16, 0)
+  await expect(inspector.locator('.issue-inspector-nav')).toHaveCSS('flex-wrap', 'nowrap')
 
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(inspector).toHaveCSS('position', 'fixed')
@@ -189,6 +192,7 @@ test('the issue inspector sits on the right on a wide screen and on the bottom o
   expect(narrow!.y).toBeGreaterThan(844 * 0.2)
   expect(narrow!.height).toBeLessThanOrEqual(844 * 0.78 + 1)
   expect(narrow!.y + narrow!.height).toBeCloseTo(844, 0)
+  await expect(inspector.locator('.issue-inspector-nav')).toHaveCSS('flex-wrap', 'wrap')
 })
 
 test('the inspector header shows a Jira issue key without the card prefix', async ({ page }) => {
