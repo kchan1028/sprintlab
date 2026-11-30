@@ -41,7 +41,7 @@ describe('Jira issue exports', () => {
             priority: 'medium', type: 'story',
           },
           status: 'backlog',
-          unmappedStatus: 'Custom',
+          customStatusName: 'Custom',
         },
       ],
     })
@@ -77,13 +77,13 @@ describe('Jira issue exports', () => {
   it('uses the Status Category when the export has no Status column', () => {
     const result = checkJiraCsv('Summary,Issue key,Status Category\nA,BIKE-1,Done\nB,BIKE-2,In Progress\n')
     if (!result.ok) throw new Error(result.message)
-    expect(result.issues.map(({ status, unmappedStatus }) => ({ status, unmappedStatus }))).toEqual([
-      { status: 'done', unmappedStatus: undefined },
-      { status: 'in_progress', unmappedStatus: undefined },
+    expect(result.issues.map(({ status, customStatusName }) => ({ status, customStatusName }))).toEqual([
+      { status: 'done', customStatusName: undefined },
+      { status: 'in_progress', customStatusName: undefined },
     ])
   })
 
-  it('reads the Status Category column and flags statuses it could not place', () => {
+  it('reads the Status Category column and keeps names that need their own column', () => {
     const result = checkJiraCsv(
       'Summary,Issue key,Status,Status Category\n' +
       'A,BIKE-1,Waiting on vendor,In Progress\n' +
@@ -92,11 +92,11 @@ describe('Jira issue exports', () => {
       'D,BIKE-4,In Review,To Do\n',
     )
     if (!result.ok) throw new Error(result.message)
-    expect(result.issues.map(({ key, status, unmappedStatus, statusConflict }) => ({ key, status, unmappedStatus, statusConflict }))).toEqual([
-      { key: 'BIKE-1', status: 'in_progress', unmappedStatus: undefined, statusConflict: undefined },
-      { key: 'BIKE-2', status: 'review', unmappedStatus: undefined, statusConflict: undefined },
-      { key: 'BIKE-3', status: 'backlog', unmappedStatus: 'Mystery', statusConflict: undefined },
-      { key: 'BIKE-4', status: 'backlog', unmappedStatus: undefined, statusConflict: { name: 'In Review', category: 'To Do' } },
+    expect(result.issues.map(({ key, status, customStatusName, statusConflict }) => ({ key, status, customStatusName, statusConflict }))).toEqual([
+      { key: 'BIKE-1', status: 'in_progress', customStatusName: 'Waiting on vendor', statusConflict: undefined },
+      { key: 'BIKE-2', status: 'review', customStatusName: 'Code Review', statusConflict: undefined },
+      { key: 'BIKE-3', status: 'backlog', customStatusName: 'Mystery', statusConflict: undefined },
+      { key: 'BIKE-4', status: 'backlog', customStatusName: 'In Review', statusConflict: undefined },
     ])
   })
 

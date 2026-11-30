@@ -1,11 +1,12 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
-import type { Assignee, Sprint, Status, WorkItem } from '../../domain/types'
+import type { Assignee, CustomStatus, Sprint, Status, WorkItem } from '../../domain/types'
 import { SPRINT_STATE_LABELS } from '../../domain/sprint'
-import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, TYPE_LABELS } from '../../domain/workItem'
+import { PRIORITY_LABELS, projectStatuses, TYPE_LABELS } from '../../domain/workItem'
 
 interface BoardProps {
   items: WorkItem[]
+  customStatuses?: CustomStatus[]
   assignees: Assignee[]
   /** All of the project's sprints; completed ones only appear on items already in them. */
   sprints: Sprint[]
@@ -38,6 +39,7 @@ function sprintOptionLabel(sprint: Sprint) {
 
 export function Board({
   items,
+  customStatuses,
   assignees,
   sprints,
   assignable,
@@ -57,8 +59,9 @@ export function Board({
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const focusIssueHeading = useRef<string | null>(null)
   const focusIssueStatus = useRef<string | null>(null)
+  const columns = projectStatuses(customStatuses)
   const orderedItems = activeSprintView
-    ? STATUSES.flatMap((status) => items.filter((item) => item.status === status))
+    ? columns.flatMap(({ id: status }) => items.filter((item) => item.status === status))
     : []
   const openItemId = issueEdit?.itemId ?? selectedItemId
   const selectedIndex = orderedItems.findIndex((item) => item.id === openItemId)
@@ -77,20 +80,20 @@ export function Board({
   return (
     <>
     <nav aria-label="Board columns" className="board-jump-links" data-active-sprint={activeSprintView} hidden={items.length === 0}>
-      {STATUSES.map((status) => (
+      {columns.map(({ id: status, name }) => (
         <a key={status} data-empty={items.every((item) => item.status !== status)} href={`#column-${status}`}>
-          {STATUS_LABELS[status]} <span>({items.filter((item) => item.status === status).length})</span>
+          {name} <span>({items.filter((item) => item.status === status).length})</span>
         </a>
       ))}
     </nav>
-    <div className="board" data-has-items={items.length > 0}>
-      {STATUSES.map((status) => {
+    <div className="board" data-custom-statuses={Boolean(customStatuses?.length)} data-has-items={items.length > 0}>
+      {columns.map(({ id: status, name, category }) => {
         const columnItems = items.filter((item) => item.status === status)
         const headingId = `column-${status}`
         return (
-          <section key={status} className={`board-column${columnItems.length === 0 ? ' board-column-empty' : ''}`} data-status={status} aria-labelledby={headingId}>
+          <section key={status} className={`board-column${columnItems.length === 0 ? ' board-column-empty' : ''}`} data-status={status} data-category={category} aria-labelledby={headingId}>
             <h3 id={headingId}>
-              <span className="column-label"><span className="status-dot" aria-hidden="true" />{STATUS_LABELS[status]}</span>{' '}<span className="column-count">({columnItems.length})</span>
+              <span className="column-label"><span className="status-dot" aria-hidden="true" />{name}</span>{' '}<span className="column-count">({columnItems.length})</span>
             </h3>
             {columnItems.length === 0 ? (
               <p className="empty-state">No items</p>
@@ -206,9 +209,9 @@ export function Board({
                             }
                           }}
                         >
-                          {STATUSES.map((s) => (
+                          {columns.map(({ id: s, name }) => (
                             <option key={s} value={s}>
-                              {STATUS_LABELS[s]}
+                              {name}
                             </option>
                           ))}
                         </select>
@@ -302,8 +305,8 @@ export function Board({
                                       }
                                     }}
                                   >
-                                    {STATUSES.map((status) => (
-                                      <option key={status} value={status}>{STATUS_LABELS[status]}</option>
+                                    {columns.map(({ id: status, name }) => (
+                                      <option key={status} value={status}>{name}</option>
                                     ))}
                                   </select>
                                   {canEdit && (

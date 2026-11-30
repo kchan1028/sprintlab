@@ -1,4 +1,4 @@
-import type { JiraField, Sprint, Status, WorkItem } from './types'
+import type { CustomStatus, JiraField, Sprint, Status, WorkItem } from './types'
 import type { JiraIssue } from './jiraCsv'
 
 export function mergeJiraFields(previous: JiraField[], incoming: JiraField[]): JiraField[] {
@@ -8,7 +8,7 @@ export function mergeJiraFields(previous: JiraField[], incoming: JiraField[]): J
   return [...incoming, ...previous.filter(({ name }) => !incomingNames.has(columnKey(name)))]
 }
 
-export function planJiraImport(issues: JiraIssue[], workItems: WorkItem[], projectId: string, sprints: Sprint[]) {
+export function planJiraImport(issues: JiraIssue[], workItems: WorkItem[], projectId: string, sprints: Sprint[], customStatuses: readonly CustomStatus[] = []) {
   const completedSprintIds = new Set(
     sprints.filter((sprint) => sprint.projectId === projectId && sprint.state === 'completed').map((sprint) => sprint.id),
   )
@@ -24,17 +24,37 @@ export function planJiraImport(issues: JiraIssue[], workItems: WorkItem[], proje
     else matches.set(key, [item])
   }
 
-  const added: JiraIssue[] = []
+  const added: (JiraIssue & { importedStatus: Status })[] = []
+  const newStatuses: CustomStatus[] = []
+  const byName = new Map(customStatuses.map((status) => [status.name.toLowerCase(), status]))
+  const usedIds = new Set(customStatuses.map(({ id }) => id))
+  let nextId = 1
+
+  function importedStatus(issue: JiraIssue, fallback: Status): Status {
+    if (!issue.customStatusName) return issue.status ?? fallback
+    const key = issue.customStatusName.toLowerCase()
+    const existing = byName.get(key)
+    if (existing) return existing.id
+    while (usedIds.has(`custom:${nextId}`)) nextId++
+    const status: CustomStatus = {
+      id: `custom:${nextId++}`,
+      name: issue.customStatusName,
+      category: issue.status ?? 'backlog',
+    }
+    newStatuses.push(status)
+    byName.set(key, status)
+    return status.id
+  }
   const updated: { issue: JiraIssue; item: WorkItem; status: Status }[] = []
   const ambiguousKeys: string[] = []
   for (const issue of issues) {
     const existing = matches.get(issue.key)
-    if (!existing) added.push(issue)
+    if (!existing) added.push({ ...issue, importedStatus: importedStatus(issue, 'backlog') })
     else if (existing.length === 1) {
       const [item] = existing
       const completed = item.sprintId !== null && completedSprintIds.has(item.sprintId)
-      updated.push({ issue, item, status: completed ? item.status : issue.status ?? item.status })
+      updated.push({ issue, item, status: completed ? item.status : importedStatus(issue, item.status) })
     } else ambiguousKeys.push(issue.key)
   }
-  return { added, updated, ambiguousKeys }
+  return { added, updated, ambiguousKeys, newStatuses }
 }

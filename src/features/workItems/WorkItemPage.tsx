@@ -1,11 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
-import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, TYPE_LABELS, moveWorkItem, toWorkItemInput, updateWorkItem } from '../../domain/workItem'
+import { PRIORITY_LABELS, projectStatuses, statusLabel, TYPE_LABELS, moveWorkItem, toWorkItemInput, updateWorkItem } from '../../domain/workItem'
 import type { Status } from '../../domain/types'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useFocusReturn } from '../../lib/useFocusReturn'
 import { useAppData } from '../../state/useAppData'
 import { WorkItemForm } from './WorkItemForm'
+
+function currentTimestamp(): string {
+  return new Date().toISOString()
+}
 
 export function WorkItemPage() {
   const { projectId, itemId } = useParams()
@@ -62,10 +66,10 @@ export function WorkItemPage() {
           <label htmlFor="issue-page-status">Status</label>
           <select id="issue-page-status" disabled={editing} value={item.status} onChange={(event) => {
             const status = event.target.value as Status
-            dispatch({ type: 'workItem/updated', workItem: moveWorkItem(item, status, new Date().toISOString()) })
-            setAnnouncement(`Moved to ${STATUS_LABELS[status]}.`)
+            dispatch({ type: 'workItem/updated', workItem: moveWorkItem(item, status, currentTimestamp()) })
+            setAnnouncement(`Moved to ${statusLabel(status, project.customStatuses)}.`)
           }}>
-            {STATUSES.map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}
+            {projectStatuses(project.customStatuses).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </select>
         </div>
       </header>

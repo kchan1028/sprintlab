@@ -35,14 +35,22 @@ React Router 8 in declarative mode (`BrowserRouter` + `Routes`). Cloudflare Page
 | Path | Screen |
 |---|---|
 | `/` | Projects list |
-| `/projects/:projectId` | Project page: sprints (create, start, complete, review and retro, item counts) and the board with five status columns. No explicit sprint filter defaults to active-sprint work if available; `?sprint=all`, `?sprint=none`, or `?sprint=<id>` overrides it (unknown id → all items; unknown project → "Project not found") |
+| `/projects/:projectId` | Project page: sprints (create, start, complete, review and retro, item counts) and the board with built-in and project-specific status columns. No explicit sprint filter defaults to active-sprint work if available; `?sprint=all`, `?sprint=none`, or `?sprint=<id>` overrides it (unknown id → all items; unknown project → "Project not found") |
 | `/data` | Your data: export all data as JSON, import a backup (validated, previewed, replaces everything after confirmation), or add and update Jira CSV issues by key in a selected project through `src/features/data/JiraImportSection.tsx` and `src/domain/jiraCsv.ts` |
 | `*` | Page not found |
 
 ## Data model
 
 ```ts
-type Status = 'backlog' | 'ready' | 'in_progress' | 'review' | 'done';
+type BuiltInStatus = 'backlog' | 'ready' | 'in_progress' | 'review' | 'done';
+type CustomStatusId = `custom:${number}`;
+type Status = BuiltInStatus | CustomStatusId;
+
+interface CustomStatus {
+  id: CustomStatusId;
+  name: string;
+  category: BuiltInStatus;
+}
 type Priority = 'low' | 'medium' | 'high' | 'critical';
 
 interface AppData {
@@ -53,6 +61,7 @@ interface AppData {
 }
 
 interface Project {
+  customStatuses?: CustomStatus[]; // added by Jira imports
   id: string;
   name: string;            // trimmed, 1–80 chars
   description: string;

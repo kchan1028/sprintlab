@@ -1,5 +1,5 @@
-import type { JiraField, Priority, Status } from './types'
-import { emptyWorkItemInput, validateWorkItem, WORK_ITEM_TITLE_MAX, type WorkItemInput } from './workItem'
+import type { BuiltInStatus, JiraField, Priority } from './types'
+import { STATUS_LABELS, emptyWorkItemInput, validateWorkItem, WORK_ITEM_TITLE_MAX, type WorkItemInput } from './workItem'
 
 export interface JiraIssue {
   key: string
@@ -13,9 +13,9 @@ export interface JiraIssue {
    * Absent when that column is missing, so a reimport leaves criteria written in SprintLab alone.
    */
   acceptanceCriteria?: string[]
-  status?: Status
-  /** The CSV's status when neither its name nor its Status Category is known, so it became Backlog. */
-  unmappedStatus?: string
+  status?: BuiltInStatus
+  /** A Jira status name without a matching built-in SprintLab column. */
+  customStatusName?: string
   /** A known status name that disagrees with its Status Category; the category decided the column. */
   statusConflict?: { name: string; category: string }
   assignee?: string | null
@@ -37,7 +37,7 @@ const priorities = new Map<string, Priority>([
 ])
 
 /** Common Jira status names (default workflows and widely used custom ones), compared lowercase. */
-const statuses = new Map<string, Status>([
+const statuses = new Map<string, BuiltInStatus>([
   ...(['to do', 'todo', 'open', 'new', 'backlog', 'reopened', 'on hold'] as const).map((name) => [name, 'backlog'] as const),
   ...(['ready', 'selected for development', 'ready for development', 'ready for dev', 'approved'] as const).map((name) => [name, 'ready'] as const),
   ...(['in progress', 'in development', 'in dev', 'doing', 'blocked'] as const).map((name) => [name, 'in_progress'] as const),
@@ -45,15 +45,17 @@ const statuses = new Map<string, Status>([
   ...(['done', 'resolved', 'closed', 'complete', 'completed', 'released', 'deployed', "won't do", 'won’t do', 'cancelled', 'canceled'] as const).map((name) => [name, 'done'] as const),
 ])
 
+const builtInNames = new Set(Object.values(STATUS_LABELS).map((name) => name.toLowerCase()))
+
 /** Jira puts every status, custom ones included, in one of three categories, exported as "Status Category". */
-const statusCategories = new Map<string, Status>([
+const statusCategories = new Map<string, BuiltInStatus>([
   ['to do', 'backlog'],
   ['in progress', 'in_progress'],
   ['done', 'done'],
 ])
 
 /** SprintLab columns that refine each category, e.g. Review is a kind of In Progress. */
-const columnsInCategory: Record<Status, Status> = {
+const columnsInCategory: Record<BuiltInStatus, BuiltInStatus> = {
   backlog: 'backlog',
   ready: 'backlog',
   in_progress: 'in_progress',
@@ -66,7 +68,7 @@ const columnsInCategory: Record<Status, Status> = {
  * a known name only refines it within the same category (Code Review within In Progress). Without
  * a category the name decides, and an unknown name with no category becomes Backlog, flagged.
  */
-export function jiraStatus(name: string, category = ''): { status: Status; known: boolean; conflict: boolean } {
+export function jiraStatus(name: string, category = ''): { status: BuiltInStatus; known: boolean; conflict: boolean } {
   const byName = statuses.get(name.trim().toLowerCase())
   const byCategory = statusCategories.get(category.trim().toLowerCase())
   if (byCategory) {
@@ -212,7 +214,8 @@ export function checkJiraCsv(text: string): JiraCheck {
     if (priority >= 0) input.priority = priorities.get(row[priority].trim().toLowerCase()) ?? 'medium'
     const error = validateWorkItem({ ...emptyWorkItemInput(), ...input }).title
     if (error) return { ok: false, message: `Check the summary for ${issueKey}. ${error}` }
-    const statusName = status < 0 ? '' : row[status]
+    const statusName = status < 0 ? '' : row[status].trim()
+    const needsCustomStatus = statusName && !builtInNames.has(statusName.toLowerCase())
     const mapped = status < 0 && statusCategory < 0 ? undefined : jiraStatus(statusName, statusCategory < 0 ? '' : row[statusCategory])
     issues.push({
       key: normalizedKey,
@@ -223,8 +226,8 @@ export function checkJiraCsv(text: string): JiraCheck {
       ...(assignee >= 0 && { assignee: row[assignee].trim() || null }),
       input,
       status: mapped?.status,
-      ...(mapped && !mapped.known && { unmappedStatus: statusName.trim() }),
-      ...(mapped?.conflict && { statusConflict: { name: statusName.trim(), category: row[statusCategory].trim() } }),
+      ...(needsCustomStatus && { customStatusName: statusName }),
+      ...(!needsCustomStatus && mapped?.conflict && { statusConflict: { name: statusName.trim(), category: row[statusCategory].trim() } }),
     })
   }
   return { ok: true, issues }
