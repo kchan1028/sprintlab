@@ -121,7 +121,7 @@ export function SprintsSection({ project, children }: { project: Project; childr
       <div className="actions">
         {sprint.state === 'planned' && (
           <button type="button" disabled={!startCheck.ok} aria-describedby={!startCheck.ok ? `start-help-${sprint.id}` : undefined} aria-label={`Start ${sprint.name}`} onClick={() => handleStart(sprint)}>
-            Start sprint
+            Start
           </button>
         )}
         {sprint.state === 'active' && (
