@@ -1,4 +1,5 @@
 import type { StoryDocument } from '../domain/storyExport'
+import { PDF_FONT_RANGES } from './pdfFontCoverage'
 
 const INK = '#1f2328'
 const MUTED = '#59636e'
@@ -64,6 +65,33 @@ export function storyPdfDefinition(story: StoryDocument) {
       margin: [40, 16, 40, 0],
     }),
   }
+}
+
+function fontCanDraw(codePoint: number): boolean {
+  let low = 0
+  let high = PDF_FONT_RANGES.length - 1
+  while (low <= high) {
+    const middle = (low + high) >> 1
+    const [from, to] = PDF_FONT_RANGES[middle]
+    if (codePoint < from) high = middle - 1
+    else if (codePoint > to) low = middle + 1
+    else return true
+  }
+  return false
+}
+
+/**
+ * Characters in the story that the PDF's bundled font can't draw (CJK, emoji, flags, ✓ …),
+ * each listed once as the reader sees it. They would print as blanks, so the export warns.
+ */
+export function unprintableCharacters(story: StoryDocument): string[] {
+  const text = [story.heading, ...story.details.flat(), story.description, ...story.criteria, ...story.comments].join('\n')
+  const missing = new Set<string>()
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)) {
+    if (/^\s+$/u.test(segment)) continue
+    if ([...segment].some((char) => !fontCanDraw(char.codePointAt(0)!))) missing.add(segment)
+  }
+  return [...missing]
 }
 
 /** Builds the PDF. pdfmake and its fonts (about 1.6 MB) load only when someone exports. */

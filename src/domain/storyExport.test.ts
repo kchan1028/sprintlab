@@ -7,7 +7,6 @@ import {
   storyDocument,
   storyExportFilename,
   storyTicket,
-  unprintableCharacters,
 } from './storyExport'
 
 const item = (overrides: Partial<WorkItem> = {}): WorkItem => ({
@@ -170,22 +169,5 @@ describe('storyDocument', () => {
     expect(story.description).toBe('No description.')
     expect(story.criteria).toEqual([])
     expect(story.comments).toEqual([])
-  })
-})
-
-describe('unprintableCharacters', () => {
-  const context = { assigneeName: 'Unassigned', projectName: 'P', sprintName: null }
-
-  it('allows Latin with accents, Greek, Cyrillic, Vietnamese and punctuation', () => {
-    const story = storyDocument(item({ title: 'Café Ωmega Иван Tiếng “quoted” — 50%' }), context)
-    expect(unprintableCharacters(story)).toEqual([])
-  })
-
-  it('lists each CJK, Arabic or emoji character once, from any part of the story', () => {
-    const story = storyDocument(item({ title: '登录 🚀', description: 'مرحبا', acceptanceCriteria: ['登'] }), {
-      ...context,
-      assigneeName: '李雷',
-    })
-    expect(unprintableCharacters(story)).toEqual(['登', '录', '🚀', '李', '雷', 'م', 'ر', 'ح', 'ب', 'ا'])
   })
 })

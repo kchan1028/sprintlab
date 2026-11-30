@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StoryDocument } from '../domain/storyExport'
-import { storyPdfBlob, storyPdfDefinition } from './storyPdf'
+import { storyPdfBlob, storyPdfDefinition, unprintableCharacters } from './storyPdf'
 
 const story: StoryDocument = {
   heading: '[PROJ-12] Fix login',
@@ -45,6 +45,22 @@ describe('storyPdfDefinition', () => {
 
   it('numbers pages in the footer', () => {
     expect(JSON.stringify(storyPdfDefinition(story).footer(2, 3))).toContain('Page 2 of 3')
+  })
+})
+
+describe('unprintableCharacters', () => {
+  const withText = (description: string): StoryDocument => ({ ...story, details: [], comments: [], criteria: [], description })
+
+  it('allows what Roboto draws: accented Latin, Greek, Cyrillic, Vietnamese, punctuation, line breaks', () => {
+    expect(unprintableCharacters(withText('Café Ωmega Иван Tiếng Việt “quoted” — 50% € • …\n\tnext'))).toEqual([])
+  })
+
+  it('lists each character the font lacks once, as the reader sees it', () => {
+    expect(unprintableCharacters(withText('登录 登 🚀 🇺🇸 → ✓ ☐ مرحبا'))).toEqual(['登', '录', '🚀', '🇺🇸', '→', '✓', '☐', 'م', 'ر', 'ح', 'ب', 'ا'])
+  })
+
+  it('checks every part of the story', () => {
+    expect(unprintableCharacters({ ...story, heading: '[K] 一', details: [['Assignee', '二']], criteria: ['三'], comments: ['四'] })).toEqual(['一', '二', '三', '四'])
   })
 })
 

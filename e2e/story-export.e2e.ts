@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Download, type Locator, type Page } from '@playwright/test'
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 
 // @covers src/features/workItems/Board.tsx
 // @covers src/features/workItems/WorkItemsSection.tsx
@@ -66,13 +67,19 @@ function card(page: Page, column: RegExp, title: string) {
     .filter({ has: page.getByRole('heading', { name: title, exact: true }) })
 }
 
-/** The downloaded file's bytes as Latin-1 text: enough to read the PDF header and its plain-text title. */
-async function pdfOf(download: Download) {
+/** The text drawn on every page of a downloaded PDF, read with pdf.js, whitespace collapsed. */
+async function pdfText(download: Download) {
   const path = await download.path()
   expect(path).toBeTruthy()
-  const pdf = await readFile(path!, 'latin1')
-  expect(pdf.startsWith('%PDF-')).toBe(true)
-  return pdf
+  const bytes = new Uint8Array(await readFile(path!))
+  expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe('%PDF-')
+  const pdf = await getDocument({ data: bytes, disableFontFace: true }).promise
+  const pages: string[] = []
+  for (let number = 1; number <= pdf.numPages; number += 1) {
+    const content = await (await pdf.getPage(number)).getTextContent()
+    pages.push(content.items.map((item) => ('str' in item ? item.str : '')).join(' '))
+  }
+  return pages.join(' ').replace(/\s+/g, ' ')
 }
 
 async function expectExportOnCard(item: Locator, accessibleName: string) {
@@ -102,8 +109,22 @@ test('Export sits on the card and downloads a PDF without opening details', { ta
   await storyExport.click()
   const storyFile = await storyDownload
   expect(storyFile.suggestedFilename()).toBe('alex-kim-proj-12-fix-login.pdf')
-  // The PDF's title is the Jira-style "[KEY] Summary" heading.
-  expect(await pdfOf(storyFile)).toContain('([PROJ-12] Fix login)')
+  const storyPdf = await pdfText(storyFile)
+  for (const text of [
+    '[PROJ-12] Fix login',
+    'Type Story',
+    'Status In Progress',
+    'Priority High',
+    'Assignee Alex Kim',
+    'Sprint None',
+    'Project Bike calculator',
+    'Description Users cannot sign in.',
+    'Acceptance criteria',
+    'Session survives reload',
+    'Page 1 of 1',
+  ]) {
+    expect(storyPdf).toContain(text)
+  }
   await expect(page.getByRole('status').filter({ hasText: 'Exported alex-kim-proj-12-fix-login.pdf.' })).toBeVisible()
   await expect(story.locator('details')).not.toHaveAttribute('open')
 
@@ -113,7 +134,16 @@ test('Export sits on the card and downloads a PDF without opening details', { ta
   await bugExport.click()
   const bugFile = await bugDownload
   expect(bugFile.suggestedFilename()).toBe('unassigned-3f9a2c1b-crash-on-save.pdf')
-  expect(await pdfOf(bugFile)).toContain('([3f9a2c1b] Crash on save)')
+  const bugPdf = await pdfText(bugFile)
+  for (const text of [
+    '[3f9a2c1b] Crash on save',
+    'Type Bug',
+    'Assignee Unassigned',
+    'Description No description.',
+    'The save error stays on screen',
+  ]) {
+    expect(bugPdf).toContain(text)
+  }
   await expect(bug.locator('details')).not.toHaveAttribute('open')
 })
 

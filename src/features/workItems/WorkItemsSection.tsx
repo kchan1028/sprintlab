@@ -9,7 +9,7 @@ import {
   type SprintFilter,
 } from '../../domain/planning'
 import { SPRINT_STATE_LABELS, sortSprints } from '../../domain/sprint'
-import { storyAssigneeName, storyDocument, storyExportFilename, unprintableCharacters } from '../../domain/storyExport'
+import { storyAssigneeName, storyDocument, storyExportFilename } from '../../domain/storyExport'
 import type { Project, Status, WorkItem } from '../../domain/types'
 import {
   createWorkItem,
@@ -19,7 +19,7 @@ import {
   type WorkItemInput,
 } from '../../domain/workItem'
 import { downloadBlob } from '../../lib/download'
-import { storyPdfBlob } from '../../lib/storyPdf'
+import { storyPdfBlob, unprintableCharacters } from '../../lib/storyPdf'
 import { useFocusReturn } from '../../lib/useFocusReturn'
 import { useAppData } from '../../state/useAppData'
 import { Board } from './Board'

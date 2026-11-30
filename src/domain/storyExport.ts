@@ -102,13 +102,3 @@ export function storyDocument(item: WorkItem, { assigneeName, projectName, sprin
     comments: [...(item.jiraComments ?? [])],
   }
 }
-
-/**
- * Characters the PDF's built-in font (Roboto: Latin, Greek, Cyrillic, Vietnamese) can't draw,
- * such as CJK, Arabic or emoji. They would print as blanks, so the export warns about them.
- */
-export function unprintableCharacters(document: StoryDocument): string[] {
-  const text = [document.heading, ...document.details.flat(), document.description, ...document.criteria, ...document.comments].join('\n')
-  const unsupported = /\p{Extended_Pictographic}|[^\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Common}\p{Script=Inherited}]/gu
-  return [...new Set(text.match(unsupported) ?? [])]
-}
