@@ -6,6 +6,19 @@ const MUTED = '#59636e'
 const RULE = '#d0d7de'
 const LABEL_FILL = '#f3f4f6'
 
+/** A4 is 595.28pt wide; 40pt margins leave this much for content. */
+const PAGE_MARGIN = 40
+const CONTENT_WIDTH = 595.28 - 2 * PAGE_MARGIN
+/** pdfmake adds 4pt padding on each side of every cell and a 1pt rule between and around columns. */
+const CELL_CHROME = 2 * 4 + 1
+const LABEL_WIDTH = 90
+/**
+ * Fixed widths, not '*': a '*' column grows to fit its longest word, so a pasted URL could push
+ * past the page edge and be clipped. A fixed width makes pdfmake break the word instead.
+ */
+const DETAIL_VALUE_WIDTH = CONTENT_WIDTH - LABEL_WIDTH - 2 * CELL_CHROME - 1
+const COMMENT_WIDTH = CONTENT_WIDTH - CELL_CHROME - 1
+
 /**
  * pdfmake rewrites the definition it is given (list items become layout objects), so every
  * array here is new; passing the story's own arrays would corrupt the app's state.
@@ -19,7 +32,7 @@ export function storyPdfDefinition(story: StoryDocument) {
   return {
     info: { title: story.heading, creator: 'SprintLab' },
     pageSize: 'A4',
-    pageMargins: [40, 48, 40, 56],
+    pageMargins: [PAGE_MARGIN, 48, PAGE_MARGIN, 56],
     defaultStyle: { fontSize: 10, color: INK, lineHeight: 1.25 },
     styles: {
       title: { fontSize: 16, bold: true, margin: [0, 0, 0, 4] },
@@ -32,7 +45,7 @@ export function storyPdfDefinition(story: StoryDocument) {
       { text: story.dates, style: 'meta' },
       {
         table: {
-          widths: [90, '*'],
+          widths: [LABEL_WIDTH, DETAIL_VALUE_WIDTH],
           body: story.details.map(([label, value]) => [{ text: label, bold: true, fillColor: LABEL_FILL }, value]),
         },
         layout: {
@@ -50,7 +63,7 @@ export function storyPdfDefinition(story: StoryDocument) {
         ? [
             section('Comments'),
             ...story.comments.map((comment) => ({
-              table: { widths: ['*'], body: [[comment]] },
+              table: { widths: [COMMENT_WIDTH], body: [[comment]] },
               layout: { hLineColor: () => RULE, vLineColor: () => RULE, paddingTop: () => 6, paddingBottom: () => 6 },
               margin: [0, 0, 0, 6],
             })),
@@ -62,7 +75,7 @@ export function storyPdfDefinition(story: StoryDocument) {
         { text: 'Exported from SprintLab', color: MUTED, fontSize: 8 },
         { text: `Page ${page} of ${pages}`, alignment: 'right', color: MUTED, fontSize: 8 },
       ],
-      margin: [40, 16, 40, 0],
+      margin: [PAGE_MARGIN, 16, PAGE_MARGIN, 0],
     }),
   }
 }

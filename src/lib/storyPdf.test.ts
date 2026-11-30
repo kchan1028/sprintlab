@@ -1,3 +1,4 @@
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
 import type { StoryDocument } from '../domain/storyExport'
 import { storyPdfBlob, storyPdfDefinition, unprintableCharacters } from './storyPdf'
@@ -79,6 +80,26 @@ describe('storyPdfBlob', () => {
     const input: StoryDocument = structuredClone(story)
     await storyPdfBlob(input)
     expect(input).toEqual(story)
+  }, 20_000)
+
+  it('wraps long unbroken text, such as a pasted URL, inside the page in every part', async () => {
+    const url = 'https://example.com/' + 'averyveryverylongpathsegment'.repeat(8)
+    const blob = await storyPdfBlob({
+      heading: '[K-1] ' + 'X'.repeat(150),
+      dates: story.dates,
+      details: [['Assignee', 'Y'.repeat(150)]],
+      description: url,
+      criteria: [url],
+      comments: [url],
+    })
+    const pdf = await getDocument({ data: new Uint8Array(await blob.arrayBuffer()), disableFontFace: true }).promise
+    for (let number = 1; number <= pdf.numPages; number += 1) {
+      const page = await pdf.getPage(number)
+      const rightEdge = page.view[2] - 40
+      const items = (await page.getTextContent()).items as { str: string; transform: number[]; width: number }[]
+      const overflowing = items.filter((item) => item.transform[4] + item.width > rightEdge + 0.5).map((item) => item.str)
+      expect(overflowing).toEqual([])
+    }
   }, 20_000)
 
   it('produces a real PDF', async () => {
