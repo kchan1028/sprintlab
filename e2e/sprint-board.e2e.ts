@@ -421,11 +421,19 @@ test('on a phone, board columns stay in one row and scroll sideways', { tag: '@s
   await expect(board).toHaveCSS('display', 'flex')
   await expect(board).toHaveCSS('flex-wrap', 'nowrap')
   await expect(board).toHaveCSS('overflow-x', 'auto')
+  await expect(board).toHaveCSS('overscroll-behavior-x', 'contain')
+  // Chromium omits the default proximity strictness, so `inline proximity` computes as `inline`.
+  await expect(board).toHaveCSS('scroll-snap-type', 'inline')
+  await expect(board).toHaveAttribute('tabindex', '0')
+  await expect(board).not.toHaveAttribute('role')
+  await expect(page.locator('.board-jump-links')).toHaveAttribute('data-overflows', 'true')
+  await expect(page.getByRole('region', { name: 'Board', exact: true })).toHaveCount(1)
   expect(await page.evaluate(boardRow())).toEqual({ oneRow: true, scrolls: true, pageOverflow: false, visible: 3 })
   expect(await page.evaluate(columnFitsInBoard('done'))).toBe(false)
 
   await page.getByRole('navigation', { name: 'Board columns' }).getByRole('link', { name: 'Done (1)' }).click()
   await expect(page.locator('#column-done')).toBeInViewport()
+  await expect(page.locator('#column-done')).toBeFocused()
   expect(await page.evaluate(columnFitsInBoard('done'))).toBe(true)
   expect(await page.evaluate(boardRow())).toEqual({ oneRow: true, scrolls: true, pageOverflow: false, visible: 3 })
 })
@@ -445,6 +453,7 @@ test('below 1200px, five populated columns stay in one scrolling row', async ({ 
 
   await jumps.getByRole('link', { name: 'Done (7)' }).click()
   await expect(page.locator('#column-done')).toBeInViewport()
+  await expect(page.locator('#column-done')).toBeFocused()
   expect(await page.evaluate(columnFitsInBoard('done'))).toBe(true)
   expect(await page.evaluate(columnFitsInBoard('backlog'))).toBe(false)
 })
@@ -501,4 +510,104 @@ test('focusing a card does not throw when its column has no scrollIntoView', asy
   expect(await page.evaluate(columnFitsInBoard('done'))).toBe(true)
   expect(await page.evaluate('window.scrollY')).toBe(0)
   expect(await page.evaluate(boardRow())).toMatchObject({ oneRow: true, scrolls: true, pageOverflow: false, visible: 3 })
+})
+
+test('a fitting board is not a tab stop, and a narrower one scrolls as the only Board region', { tag: '@smoke' }, async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await openDemo(page)
+  await page.getByRole('button', { name: 'Show all' }).click()
+
+  const board = page.locator('.board')
+  const jumps = page.getByRole('navigation', { name: 'Board columns' })
+  await expect(jumps).toBeHidden()
+  await expect(board).not.toHaveAttribute('tabindex')
+  await expect(page.locator('.board-jump-links')).toHaveAttribute('data-overflows', 'false')
+  await expect(page.getByRole('region', { name: 'Board', exact: true })).toHaveCount(1)
+  expect(await page.evaluate(boardRow())).toMatchObject({ oneRow: true, scrolls: false, pageOverflow: false, visible: 5 })
+
+  await page.setViewportSize({ width: 1024, height: 900 })
+  await expect(board).toHaveAttribute('tabindex', '0')
+  await expect(board).not.toHaveAttribute('role')
+  await expect(page.locator('.board-jump-links')).toHaveAttribute('data-overflows', 'true')
+  await expect(jumps.getByRole('link', { name: 'Done (7)' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Board', exact: true })).toHaveCount(1)
+  expect(await page.evaluate(boardRow())).toMatchObject({ oneRow: true, scrolls: true, pageOverflow: false, visible: 5 })
+
+  await jumps.getByRole('link', { name: 'Done (7)' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(board).toBeFocused()
+  await expect(page.getByRole('region', { name: 'Board', exact: true })).toHaveCount(1)
+
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await expect(board).not.toHaveAttribute('tabindex')
+  await expect(jumps).toBeHidden()
+  await expect(page.locator('.board-jump-links')).toHaveAttribute('data-overflows', 'false')
+  await expect(page.getByRole('region', { name: 'Board', exact: true })).toHaveCount(1)
+})
+
+test('an empty overflowing board keeps its jump list hidden', async ({ page }) => {
+  const now = '2026-11-01T00:00:00.000Z'
+  await page.addInitScript((stored) => {
+    localStorage.setItem('sprintlab:data', stored)
+  }, JSON.stringify({
+    schemaVersion: 1,
+    projects: [{
+      id: 'p1',
+      name: 'Wide empty',
+      description: '',
+      createdAt: now,
+      updatedAt: now,
+      customStatuses: [{ id: 'custom:1', name: 'Waiting on vendor', category: 'in_progress' }],
+    }],
+    workItems: [],
+    sprints: [],
+  }))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/projects/p1')
+
+  await expect(page.getByText('No work items yet. New items start in Backlog.')).toBeVisible()
+  await expect(page.locator('.board-column')).toHaveCount(6)
+  const jumps = page.locator('.board-jump-links')
+  await expect(jumps).toHaveAttribute('hidden', '')
+  await expect(jumps).toHaveAttribute('data-overflows', 'false')
+  await expect(jumps).toHaveCSS('display', 'none')
+  await expect(page.getByRole('navigation', { name: 'Board columns' })).toBeHidden()
+  for (const name of ['Backlog (0)', 'Ready (0)', 'In Progress (0)', 'Review (0)', 'Done (0)', 'Waiting on vendor (0)']) {
+    await expect(jumps.getByRole('link', { name, includeHidden: true })).toBeHidden()
+  }
+
+  const board = page.locator('.board')
+  await expect(board).toHaveAttribute('tabindex', '0')
+  await expect(board).not.toHaveAttribute('role')
+  await expect(page.getByRole('region', { name: 'Board', exact: true })).toHaveCount(1)
+  expect(await page.evaluate(boardRow())).toMatchObject({ oneRow: true, scrolls: true, pageOverflow: false, visible: 6 })
+
+  await board.focus()
+  await expect(board).toBeFocused()
+  await expect(page.getByRole('region', { name: 'Board', exact: true })).toHaveCount(1)
+  await expect(jumps).toHaveCSS('display', 'none')
+  expect(await page.evaluate('window.scrollY')).toBe(0)
+})
+
+test('focusing a card on the left scrolls the board back without moving the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openDemo(page)
+  await expect(page.locator('.board-column[data-status="done"]')).toBeVisible()
+  await page.evaluate(`(() => { document.querySelector('.board').scrollLeft = 0; window.scrollTo(0, 0) })()`)
+
+  const done = page.locator('.board-column[data-status="done"] .card-link')
+  await done.focus()
+  await expect(done).toBeFocused()
+  expect(await page.evaluate(columnFitsInBoard('done'))).toBe(true)
+  expect(await page.evaluate(columnFitsInBoard('in_progress'))).toBe(false)
+  const scrolled = await page.evaluate('document.querySelector(".board").scrollLeft') as number
+  expect(scrolled).toBeGreaterThan(0)
+
+  const earlier = page.locator('.board-column[data-status="in_progress"] .card-link')
+  await earlier.focus()
+  await expect(earlier).toBeFocused()
+  const back = await page.evaluate('document.querySelector(".board").scrollLeft') as number
+  expect(back).toBeLessThan(scrolled)
+  expect(await page.evaluate(columnFitsInBoard('in_progress'))).toBe(true)
+  expect(await page.evaluate('window.scrollY')).toBe(0)
 })

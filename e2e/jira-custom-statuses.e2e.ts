@@ -203,6 +203,8 @@ test('@smoke a Jira import adds a column for each unmatched status and reuses it
 
   await page.setViewportSize({ width: 1600, height: 900 })
   await expect(page.locator('.board')).toHaveAttribute('tabindex', '0')
+  await expect(page.locator('.board')).not.toHaveAttribute('role')
+  await expect(page.getByRole('region', { name: 'Board', exact: true })).toHaveCount(1)
   const wide = await page.evaluate(`(() => {
     const board = document.querySelector('.board')
     const columns = [...board.querySelectorAll('.board-column')].filter((el) => getComputedStyle(el).display !== 'none')
@@ -220,6 +222,7 @@ test('@smoke a Jira import adds a column for each unmatched status and reuses it
   await expect(wideJumps.getByRole('link', { name: 'Ready (0)' })).toBeVisible()
   await wideJumps.getByRole('link', { name: 'Ready (0)' }).click()
   await expect(page.locator('#column-ready')).toBeInViewport()
+  await expect(page.locator('#column-ready')).toBeFocused()
 
   await page.reload()
   await expect(column(page, /^Waiting on vendor/).getByRole('heading', { name: 'Custom flow' })).toBeVisible()
