@@ -213,7 +213,6 @@ test('an active sprint card opens its reading view from the title', { tag: '@smo
   await card.getByRole('button', { name: 'Edit Accessibility pass' }).click()
   await page.getByLabel('Description').fill('Keyboard notes for the pass')
   await page.getByRole('button', { name: 'Save changes' }).click()
-  await toggle.click()
   await expect(reading.locator('h5').nth(0)).toHaveText('Description')
   await expect(reading.locator('h5').nth(1)).toHaveText('Acceptance criteria')
   await expect(reading.locator('p.item-description')).toHaveText('Keyboard notes for the pass')
