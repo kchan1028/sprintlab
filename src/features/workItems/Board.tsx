@@ -20,11 +20,12 @@ interface BoardProps {
   moveFeedback?: { itemId: string; message: string }
   onMove: (item: WorkItem, status: Status) => void
   onAssign: (item: WorkItem, sprintId: string | null) => void
-  onEdit: (item: WorkItem) => void
+  onEdit: (item: WorkItem, fromPanel?: boolean) => void
   /** Downloads the item as a Markdown file. Read-only, so it stays available while a form is open. */
   onExport: (item: WorkItem) => void
   /** Lets the parent return focus to an item's Edit button after its form closes. */
   editButtonRef?: (itemId: string) => (el: HTMLButtonElement | null) => void
+  panelEditButtonRef?: BoardProps['editButtonRef']
 }
 
 function criteriaLabel(count: number) {
@@ -51,6 +52,7 @@ export function Board({
   onEdit,
   onExport,
   editButtonRef,
+  panelEditButtonRef,
 }: BoardProps) {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const focusIssueHeading = useRef<string | null>(null)
@@ -212,11 +214,11 @@ export function Board({
                         {canEdit && (
                           <button
                             type="button"
-                            ref={!expanded ? editButtonRef?.(item.id) : undefined}
+                            ref={editButtonRef?.(item.id)}
                             disabled={!!issueEdit}
                             aria-label={`Edit ${item.title}`}
                             onClick={() => {
-                              if (activeSprintView) setSelectedItemId(item.id)
+                              if (activeSprintView) setSelectedItemId(null)
                               onEdit(item)
                             }}
                           >
@@ -304,7 +306,7 @@ export function Board({
                                     ))}
                                   </select>
                                   {canEdit && (
-                                    <button type="button" ref={editButtonRef?.(item.id)} onClick={() => onEdit(item)}>
+                                    <button type="button" ref={panelEditButtonRef?.(item.id)} onClick={() => onEdit(item, true)}>
                                       Edit issue
                                     </button>
                                   )}

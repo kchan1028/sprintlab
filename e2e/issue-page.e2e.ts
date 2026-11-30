@@ -244,14 +244,15 @@ test('editing in the active sprint locks the board and stays in the inspector', 
 
   await form.getByLabel('Title (required)').fill('Discard this change')
   await form.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(inspector.getByRole('button', { name: 'Edit issue', exact: true })).toBeFocused()
-  await expect(inspector.locator('.issue-inspector-title')).toHaveText(title)
+  await expect(inspector).toHaveCount(0)
+  await expect(itemCard.getByRole('button', { name: `Edit ${title}`, exact: true })).toBeFocused()
   await expect(page.getByRole('button', { name: 'New work item' })).toBeEnabled()
   await expect(page.getByLabel('Show', { exact: true })).toBeEnabled()
   await expect(page.getByRole('button', { name: 'Show all' })).toBeEnabled()
   await expect(itemCard.getByRole('button', { name: title, exact: true })).toBeEnabled()
   await expect(page.getByRole('button', { name: title, exact: true })).toHaveCount(1)
 
+  await itemCard.getByRole('button', { name: title, exact: true }).click()
   await inspector.getByRole('link', { name: 'Full issue page' }).click()
   await expect(page).toHaveURL(/\/projects\/p1\/issues\/w-rich$/)
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeFocused()

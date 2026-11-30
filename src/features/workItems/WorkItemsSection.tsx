@@ -26,7 +26,7 @@ import { useAppData } from '../../state/useAppData'
 import { Board } from './Board'
 import { WorkItemForm } from './WorkItemForm'
 
-type Editing = { mode: 'none' } | { mode: 'create' } | { mode: 'edit'; itemId: string }
+type Editing = { mode: 'none' } | { mode: 'create' } | { mode: 'edit'; itemId: string; fromPanel?: boolean }
 
 function now() {
   return new Date().toISOString()
@@ -49,7 +49,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
 
   /** Closes the form and sends focus back to the button that opened it. */
   const close = () => {
-    returnTo(editing.mode === 'edit' ? `edit-${editing.itemId}` : 'new')
+    returnTo(editing.mode === 'edit' ? `${editing.fromPanel ? 'panel-edit' : 'edit'}-${editing.itemId}` : 'new')
     setEditing({ mode: 'none' })
   }
 
@@ -260,7 +260,8 @@ export function WorkItemsSection({ project }: { project: Project }) {
         onAssign={handleAssign}
         onExport={handleExport}
         editButtonRef={(id) => focusTarget(`edit-${id}`)}
-        onEdit={(item) => setEditing({ mode: 'edit', itemId: item.id })}
+        panelEditButtonRef={(id) => focusTarget(`panel-edit-${id}`)}
+        onEdit={(item, fromPanel) => setEditing({ mode: 'edit', itemId: item.id, fromPanel })}
       />
     </section>
   )

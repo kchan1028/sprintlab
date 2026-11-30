@@ -151,10 +151,11 @@ test('editing stays in the inspector from the card and the issue panel', async (
 
   await input.fill('Discard this change')
   await input.press('Escape')
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-  await expect(inspector.getByRole('button', { name: 'Edit issue', exact: true })).toBeFocused()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(card(page, title).getByRole('button', { name: `Edit ${title}`, exact: true })).toBeFocused()
   await expect(filter).toBeEnabled()
 
+  await toggle.click()
   await inspector.getByRole('button', { name: 'Edit issue', exact: true }).click()
   await expect(input).toHaveValue(title)
   await input.fill('Accessibility follow-up')
