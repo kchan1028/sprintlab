@@ -57,7 +57,7 @@ export function Board({
   }, [items, customStatuses])
   return (
     <>
-    <nav aria-label="Board columns" className="board-jump-links" data-active-sprint={activeSprintView} data-overflows={overflows} hidden={items.length === 0}>
+    <nav aria-label="Board columns" className="board-jump-links" data-active-sprint={activeSprintView} data-overflows={items.length > 0 && overflows} hidden={items.length === 0}>
       {columns.map(({ id: status, name }) => (
         <a key={status} data-empty={items.every((item) => item.status !== status)} href={`#column-${status}`}>
           {name} <span>({items.filter((item) => item.status === status).length})</span>
@@ -71,8 +71,6 @@ export function Board({
       data-has-items={items.length > 0}
       onFocus={revealFocusedColumn}
       tabIndex={overflows ? 0 : undefined}
-      role={overflows ? 'region' : undefined}
-      aria-label={overflows ? 'Board' : undefined}
     >
       {columns.map(({ id: status, name, category }) => {
         const columnItems = items.filter((item) => item.status === status)

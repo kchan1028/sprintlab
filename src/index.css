@@ -416,10 +416,10 @@ fieldset.field legend {
 }
 .board-jump-links a:hover { background: var(--surface); text-decoration: underline; }
 @media (max-width: 75em) {
-  .board-jump-links { display: flex; }
+  .board-jump-links:not([hidden]) { display: flex; }
   .board-jump-links a[data-empty='true'] { display: none; }
 }
-.board-jump-links[data-overflows='true'] { display: flex; }
+.board-jump-links[data-overflows='true']:not([hidden]) { display: flex; }
 
 .board-column {
   flex: 1 0 13rem;
