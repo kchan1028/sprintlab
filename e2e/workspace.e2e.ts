@@ -26,9 +26,12 @@ test('active work, explicit all-items filter, assignment, and completion stay ac
   await expect(page.getByLabel('Show')).toHaveValue('all')
   expect(await page.locator('.card').count()).toBeGreaterThan(3)
   const card = page.locator('.card').first()
-  await card.getByText('Details and sprint').click()
-  await expect(card.getByLabel(/^Sprint for/)).toBeVisible()
-  await expect(card.getByRole('list')).toBeVisible()
+  const title = (await card.getByRole('heading').textContent()) ?? ''
+  await card.getByRole('link', { name: title, exact: true }).click()
+  await expect(page.getByLabel('Sprint', { exact: true })).toBeVisible()
+  await expect(page.locator('.issue-page').getByRole('list')).toBeVisible()
+  await page.getByRole('link', { name: 'Back to board' }).click()
+  await expect(page.getByLabel('Show')).toHaveValue('all')
   await page.getByRole('link', { name: 'Sprints', exact: true }).click()
   await expect(page.locator('.sprint-history')).not.toHaveAttribute('open')
   await page.getByText('Sprint actions', { exact: true }).click()
@@ -98,8 +101,9 @@ test('light and dark forms pass browser accessibility checks and contain long co
     await page.getByRole('button', { name: 'Create work item', exact: true }).click()
     const longCard = page.locator('.card').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
     await expect(longCard).toBeVisible()
-    await longCard.getByText('Details and sprint').click()
+    await longCard.getByRole('link', { name: title, exact: true }).click()
     expect(await page.evaluate('document.documentElement.scrollWidth > window.innerWidth')).toBe(false)
+    await page.getByRole('link', { name: 'Back to board' }).click()
     await page.getByRole('button', { name: 'Delete project', exact: true }).click()
     const dangerViolations = await page.evaluate(`axe.run(document, {
       runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] }

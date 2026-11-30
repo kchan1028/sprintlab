@@ -128,9 +128,10 @@ describe('focus returns to the control that opened a form', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByRole('button', { name: 'New work item' })).toHaveFocus()
 
-    await user.click(screen.getByRole('button', { name: 'Edit Export data' }))
+    await user.click(screen.getByRole('link', { name: 'Export data' }))
+    await user.click(screen.getByRole('button', { name: 'Edit issue' }))
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
-    expect(screen.getByRole('button', { name: 'Edit Export data' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Edit issue' })).toHaveFocus()
   })
 
   it('sprint form and panels', async () => {

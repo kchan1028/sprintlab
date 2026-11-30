@@ -298,7 +298,8 @@ test('@smoke a done-category status counts as done on the sprint, and other cust
   await expect(column(page, /^Waiting on vendor/).getByRole('heading', { name: 'Still open' })).toBeVisible()
 
   const downloadPromise = page.waitForEvent('download')
-  await column(page, /^Reconciled/).getByRole('button', { name: 'Export Settled as PDF' }).click()
+  await column(page, /^Reconciled/).getByRole('link', { name: 'Settled', exact: true }).click()
+  await page.getByRole('button', { name: 'Export Settled as PDF' }).click()
   const pdf = await pdfText(await downloadPromise)
   expect(pdf).toContain('Status Reconciled')
   expect(pdf).toContain('Settled')

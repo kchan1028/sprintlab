@@ -112,7 +112,7 @@ describe('Board', () => {
     expect(within(column('Done')).getByRole('heading', { name: 'Fix crash' })).toBeInTheDocument()
   })
 
-  it('shows Jira comments inside the card details', async () => {
+  it('shows Jira comments on the issue page', async () => {
     const user = userEvent.setup()
     saveData({
       ...emptyData(),
@@ -124,24 +124,22 @@ describe('Board', () => {
     })
     renderApp('/projects/p1')
 
-    const exportCard = screen.getByRole('heading', { name: 'Export data' }).closest('li')
-    if (!exportCard) throw new Error('expected the Export data card')
-    await user.click(within(exportCard).getByText('Details and sprint'))
-    expect(within(exportCard).getByRole('heading', { name: 'Jira comments' })).toBeInTheDocument()
-    expect(within(exportCard).getByText(/Looks good/)).toBeInTheDocument()
-    expect(within(exportCard).getByRole('heading', { name: 'Acceptance criteria', level: 5 })).toBeInTheDocument()
-    expect(within(exportCard).getByText('No acceptance criteria yet.')).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Export data' }))
+    expect(screen.getByRole('heading', { name: 'Jira comments' })).toBeInTheDocument()
+    expect(screen.getByText(/Looks good/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Acceptance criteria', level: 3 })).toBeInTheDocument()
+    expect(screen.getByText('No acceptance criteria yet.')).toBeInTheDocument()
 
-    const crashCard = screen.getByRole('heading', { name: 'Fix crash' }).closest('li')
-    if (!crashCard) throw new Error('expected the Fix crash card')
-    await user.click(within(crashCard).getByText('Details and sprint'))
-    expect(within(crashCard).queryByRole('heading', { name: 'Jira comments' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Back to board' }))
+    await user.click(screen.getByRole('link', { name: 'Fix crash' }))
+    expect(screen.queryByRole('heading', { name: 'Jira comments' })).not.toBeInTheDocument()
   })
 
   it('keeps the status when an item is edited', async () => {
     const user = userEvent.setup()
     renderApp('/projects/p1')
-    await user.click(screen.getByRole('button', { name: 'Edit Fix crash' }))
+    await user.click(screen.getByRole('link', { name: 'Fix crash' }))
+    await user.click(screen.getByRole('button', { name: 'Edit issue' }))
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(storedItem('w2')?.status).toBe('in_progress')
   })
@@ -166,9 +164,8 @@ describe('Story export', () => {
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       names.push(this.download)
     })
-    renderApp('/projects/p1?sprint=all')
+    renderApp('/projects/p1/issues/w3?sprint=all')
     const exportButton = screen.getByRole('button', { name: 'Export Fix login as PDF' })
-    // Visible on the card, not hidden inside the Details disclosure.
     expect(exportButton.closest('details')).toBeNull()
     expect(exportButton).toHaveTextContent('Export')
     await user.click(exportButton)
@@ -186,7 +183,7 @@ describe('Story export', () => {
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     let finishFirst: (blob: Blob) => void = () => {}
     vi.mocked(storyPdfBlob).mockImplementationOnce(() => new Promise<Blob>((resolve) => (finishFirst = resolve)))
-    renderApp('/projects/p1?sprint=all')
+    renderApp('/projects/p1/issues/w3?sprint=all')
     const exportButton = screen.getByRole('button', { name: 'Export Fix login as PDF' })
     await user.click(exportButton)
     await user.click(exportButton)
@@ -200,7 +197,7 @@ describe('Story export', () => {
   it('says so when the PDF cannot be created', async () => {
     const user = userEvent.setup()
     vi.mocked(storyPdfBlob).mockRejectedValueOnce(new Error('chunk failed'))
-    renderApp('/projects/p1?sprint=all')
+    renderApp('/projects/p1/issues/w3?sprint=all')
     await user.click(screen.getByRole('button', { name: 'Export Fix login as PDF' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t create the PDF for “Fix login”.')
   })

@@ -242,10 +242,12 @@ describe('Jira CSV import', () => {
 
     await user.click(screen.getByRole('link', { name: 'Projects' }))
     await user.click(screen.getByRole('link', { name: 'Bike calculator' }))
-    await user.click(screen.getByRole('button', { name: 'Edit Fix brakes' }))
+    await user.click(screen.getByRole('link', { name: 'Fix brakes' }))
+    await user.click(screen.getByRole('button', { name: 'Edit issue' }))
     const assignee = stored().assignees![0]
     await user.selectOptions(screen.getByLabelText('SprintLab assignee'), assignee.id)
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await user.click(screen.getByRole('link', { name: 'Back to board' }))
     expect(screen.getByText('SprintLab assignee: Jordan')).toBeInTheDocument()
     expect(screen.getByText('Jira issue: BIKE-53')).toBeInTheDocument()
     expect(screen.getByText('Jira assignee: Avery')).toBeInTheDocument()

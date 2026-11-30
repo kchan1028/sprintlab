@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Download, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Download, type Page } from '@playwright/test'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 
 // @covers src/features/workItems/Board.tsx
+// @covers src/features/workItems/WorkItemPage.tsx
 // @covers src/features/workItems/WorkItemsSection.tsx
 // @covers src/domain/storyExport.ts
 // @covers src/lib/download.ts
@@ -82,31 +83,27 @@ async function pdfText(download: Download) {
   return pages.join(' ').replace(/\s+/g, ' ')
 }
 
-async function expectExportOnCard(item: Locator, accessibleName: string) {
-  // Exactly one export control per card, counting hidden ones (e.g. a leftover inside the closed disclosure).
-  await expect(item.getByRole('button', { name: /export/i, includeHidden: true })).toHaveCount(1)
-  await expect(item.page().getByRole('button', { name: /markdown/i, includeHidden: true })).toHaveCount(0)
-  const details = item.locator('details')
-  await expect(details).not.toHaveAttribute('open')
-  await expect(details.getByRole('button', { name: /Export/ })).toHaveCount(0)
-  const exportButton = item.locator('.card-actions').getByRole('button', { name: accessibleName })
+async function expectExportOnIssue(page: Page, accessibleName: string) {
+  const issue = page.locator('.issue-page')
+  await expect(page.locator('.card').getByRole('button', { name: /export/i, includeHidden: true })).toHaveCount(0)
+  await expect(issue.getByRole('button', { name: /export/i, includeHidden: true })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: /markdown/i, includeHidden: true })).toHaveCount(0)
+  const exportButton = issue.getByRole('button', { name: accessibleName })
   await expect(exportButton).toBeVisible()
   await expect(exportButton).toHaveText('Export')
-  const exportBox = await exportButton.boundingBox()
-  const detailsBox = await details.boundingBox()
-  expect(exportBox).not.toBeNull()
-  expect(detailsBox).not.toBeNull()
-  expect(exportBox!.y).toBeLessThan(detailsBox!.y)
+  await expect(exportButton.locator('xpath=ancestor::details')).toHaveCount(0)
   return exportButton
 }
 
-test('Export sits on the card and downloads a PDF without opening details', { tag: '@smoke' }, async ({ page }) => {
+test('Export sits on the issue page and downloads a PDF', { tag: '@smoke' }, async ({ page }) => {
   await seed(page)
   await page.goto('/projects/p1')
 
   const story = card(page, /^In Progress/, 'Fix login')
-  const storyExport = await expectExportOnCard(story, 'Export Fix login as PDF')
-  await expect(story.getByRole('button', { name: 'Edit Fix login' })).toBeVisible()
+  await expect(story.getByRole('button', { name: /export/i })).toHaveCount(0)
+  await story.getByRole('link', { name: 'Fix login', exact: true }).click()
+  const storyExport = await expectExportOnIssue(page, 'Export Fix login as PDF')
+  await expect(page.getByRole('button', { name: 'Edit issue', exact: true })).toBeVisible()
 
   const storyDownload = page.waitForEvent('download')
   await storyExport.click()
@@ -130,10 +127,12 @@ test('Export sits on the card and downloads a PDF without opening details', { ta
     expect(storyPdf).toContain(text)
   }
   await expect(page.getByRole('status').filter({ hasText: 'Exported alex-kim-proj-12-fix-login.pdf.' })).toBeVisible()
-  await expect(story.locator('details')).not.toHaveAttribute('open')
+  await expect(page.locator('.issue-page')).toBeVisible()
 
+  await page.getByRole('link', { name: 'Back to board' }).click()
   const bug = card(page, /^Backlog/, 'Crash on save')
-  const bugExport = await expectExportOnCard(bug, 'Export Crash on save as PDF')
+  await bug.getByRole('link', { name: 'Crash on save', exact: true }).click()
+  const bugExport = await expectExportOnIssue(page, 'Export Crash on save as PDF')
   const bugDownload = page.waitForEvent('download')
   await bugExport.click()
   const bugFile = await bugDownload
@@ -149,7 +148,7 @@ test('Export sits on the card and downloads a PDF without opening details', { ta
   ]) {
     expect(bugPdf).toContain(text)
   }
-  await expect(bug.locator('details')).not.toHaveAttribute('open')
+  await expect(page.locator('.issue-page')).toBeVisible()
 })
 
 test('exporting leaves the board and the stored story intact', async ({ page }) => {
@@ -160,20 +159,20 @@ test('exporting leaves the board and the stored story intact', async ({ page }) 
   page.on('pageerror', (error) => errors.push(error.message))
 
   const story = card(page, /^In Progress/, 'Fix login')
+  await story.getByRole('link', { name: 'Fix login', exact: true }).click()
   const download = page.waitForEvent('download')
-  await (await expectExportOnCard(story, 'Export Fix login as PDF')).click()
+  await (await expectExportOnIssue(page, 'Export Fix login as PDF')).click()
   await download
   await expect(page.getByRole('status').filter({ hasText: 'Exported' })).toBeVisible()
 
-  await story.locator('summary').click()
-  await expect(story.getByRole('listitem').filter({ hasText: 'Session survives reload' })).toBeVisible()
+  await expect(page.locator('.issue-page').getByRole('listitem').filter({ hasText: 'Session survives reload' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Something went wrong' })).toHaveCount(0)
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('sprintlab:data') ?? '{}'))
   expect(stored.workItems.find((item: { id: string }) => item.id === 'w-jira').acceptanceCriteria).toEqual(['Session survives reload'])
   expect(errors).toEqual([])
 })
 
-test('Export stays on the card while a form hides Edit', async ({ page }) => {
+test('Export stays on the issue page while the board form hides card actions', async ({ page }) => {
   await seed(page)
   await page.goto('/projects/p1')
 
@@ -182,11 +181,14 @@ test('Export stays on the card while a form hides Edit', async ({ page }) => {
 
   const story = card(page, /^In Progress/, 'Fix login')
   await expect(story.getByRole('button', { name: 'Edit Fix login' })).toHaveCount(0)
-  const exportButton = await expectExportOnCard(story, 'Export Fix login as PDF')
+  await expect(story.getByRole('button', { name: /export/i })).toHaveCount(0)
+  await story.getByRole('link', { name: 'Fix login', exact: true }).click()
+  const exportButton = await expectExportOnIssue(page, 'Export Fix login as PDF')
+  await expect(page.getByRole('button', { name: 'Edit issue', exact: true })).toBeVisible()
 
   const download = page.waitForEvent('download')
   await exportButton.click()
   expect((await download).suggestedFilename()).toBe('alex-kim-proj-12-fix-login.pdf')
-  await expect(story.locator('details')).not.toHaveAttribute('open')
-  await expect(page.getByRole('heading', { name: 'New work item', level: 3 })).toBeVisible()
+  await expect(page.locator('.issue-page')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'New work item', level: 3 })).toHaveCount(0)
 })
