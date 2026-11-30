@@ -44,6 +44,16 @@ function storedData() {
       state: 'active',
       review: '',
       retro: { wentWell: '', toImprove: '', actions: '' },
+    }, {
+      id: 's-done',
+      projectId: 'p1',
+      name: 'Sprint 0',
+      goal: '',
+      startDate: '2026-10-01',
+      endDate: '2026-10-07',
+      state: 'completed',
+      review: '',
+      retro: { wentWell: '', toImprove: '', actions: '' },
     }],
     workItems: [
       workItem({
@@ -72,6 +82,12 @@ function storedData() {
         title: 'Local only',
         status: 'ready',
         sprintId: 's1',
+      }),
+      workItem({
+        id: 'w-closed',
+        title: 'Closed story',
+        status: 'done',
+        sprintId: 's-done',
       }),
       workItem({
         id: 'w-other',
@@ -280,4 +296,28 @@ test('the issue link keeps the all-items filter on the way back to the board', a
   await expect(page.getByRole('button', { name: 'New work item' })).toBeEnabled()
   await expect(card(page, 'Fix brakes')).toBeVisible()
   await expect(card(page, 'Loose bolt')).toBeVisible()
+})
+
+test('a completed sprint stays on the issue as a disabled Sprint option until the item moves', async ({ page }) => {
+  await seed(page)
+  await page.goto('/projects/p1?sprint=s-done')
+
+  const title = 'Closed story'
+  await expect(card(page, title).getByText('Sprint: Sprint 0')).toBeVisible()
+  await card(page, title).getByRole('link', { name: title, exact: true }).click()
+  await expect(page).toHaveURL(/\/projects\/p1\/issues\/w-closed\?sprint=s-done$/)
+
+  const sprint = page.getByLabel('Sprint', { exact: true })
+  const completed = sprint.locator('option:checked')
+  await expect(completed).toHaveText('Sprint 0 (Completed)')
+  await expect(completed).toBeDisabled()
+  await expect(sprint.locator('option', { hasText: 'Sprint 1 (Active)' })).toBeEnabled()
+
+  await sprint.selectOption({ label: 'Sprint 1 (Active)' })
+  await expect(sprint.locator('option:checked')).toHaveText('Sprint 1 (Active)')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+
+  await page.getByRole('link', { name: 'Back to board' }).click()
+  await expect(page).toHaveURL(/\/projects\/p1\?sprint=s-done$/)
+  await expect(page.getByRole('heading', { name: title, exact: true })).toHaveCount(0)
 })
