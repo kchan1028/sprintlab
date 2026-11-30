@@ -123,6 +123,8 @@ body {
   padding: var(--space-8) var(--space-6);
 }
 
+.app:has(> .work-section) { max-width: none; }
+
 .storage-error {
   border: 1px solid var(--danger);
   border-radius: 6px;
