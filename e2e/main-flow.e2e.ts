@@ -27,7 +27,9 @@ test('create a project, add an item, move it to Done', { tag: '@smoke' }, async 
   const backlog = page.getByRole('region', { name: /^Backlog/ })
   await expect(backlog.getByRole('heading', { name: 'Ship the smoke test' })).toBeVisible()
 
-  await page.getByLabel('Status of Ship the smoke test').selectOption('Done')
+  await backlog.getByRole('link', { name: 'Ship the smoke test', exact: true }).click()
+  await page.getByLabel('Status', { exact: true }).selectOption({ label: 'Done' })
+  await page.getByRole('link', { name: 'Back to board' }).click()
 
   const done = page.getByRole('region', { name: /^Done/ })
   await expect(done.getByRole('heading', { name: 'Ship the smoke test' })).toBeVisible()
