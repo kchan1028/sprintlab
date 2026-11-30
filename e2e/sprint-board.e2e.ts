@@ -296,6 +296,14 @@ test('active sprint actions stay closed until opened, and the complete form hide
   await expect(notes).toBeVisible()
 })
 
+test('a planned sprint start button shows Start, and that word is in its accessible name', { tag: '@smoke' }, async ({ page }) => {
+  await openDemo(page)
+  const start = page.getByRole('region', { name: 'Upcoming sprints' }).getByRole('button', { name: 'Start Sprint 4' })
+  await expect(start).toBeVisible()
+  await expect(start).toHaveText('Start')
+  await expect(start).toHaveAccessibleName('Start Sprint 4')
+})
+
 test('a narrow active sprint hides the status breakdown and sticks the column links', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openDemo(page)
