@@ -13,6 +13,7 @@ import { storyAssigneeName, storyDocument, storyExportFilename } from '../../dom
 import type { Project, Status, WorkItem } from '../../domain/types'
 import {
   createWorkItem,
+  STATUS_LABELS,
   moveWorkItem,
   toWorkItemInput,
   updateWorkItem,
@@ -38,6 +39,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
   const [assignError, setAssignError] = useState<string | null>(null)
   const [exportStatus, setExportStatus] = useState('')
   const [exportError, setExportError] = useState<string | null>(null)
+  const [moveFeedback, setMoveFeedback] = useState<{ itemId: string; title: string; message: string } | null>(null)
   const pendingFocus = useRef<string | null>(null)
   const filterRef = useRef<HTMLSelectElement>(null)
   /** One export at a time, so every downloaded PDF reports its own result and warnings. */
@@ -59,9 +61,11 @@ export function WorkItemsSection({ project }: { project: Project }) {
   const filter = requestedFilter === null && active
     ? { kind: 'sprint' as const, sprintId: active.id }
     : parseSprintFilter(requestedFilter, sprints)
+  const activeSprintView = filter.kind === 'sprint' && filter.sprintId === active?.id
   const visibleItems = items.filter((w) => matchesFilter(w, filter))
 
   function setFilter(next: SprintFilter) {
+    setMoveFeedback(null)
     const value = filterToParam(next)
     setSearchParams(
       (current) => {
@@ -97,6 +101,11 @@ export function WorkItemsSection({ project }: { project: Project }) {
     if (moved === item) return
     // The card remounts in its new column; return focus to its status control there.
     pendingFocus.current = item.id
+    if (activeSprintView) {
+      const done = status === 'done' ? visibleItems.filter((candidate) => candidate.status === 'done').length + 1 : null
+      const progress = done === null ? '' : ` ${done} of ${visibleItems.length} items done.`
+      setMoveFeedback({ itemId: item.id, title: item.title, message: `Moved to ${STATUS_LABELS[status]}.${progress}` })
+    }
     dispatch({ type: 'workItem/updated', workItem: moved })
   }
 
@@ -191,12 +200,26 @@ export function WorkItemsSection({ project }: { project: Project }) {
         {filter.kind !== 'all' && (
           <p className="filter-status" role="status">
             Showing {visibleItems.length} of {items.length} items.{' '}
-            <button type="button" className="link-button" onClick={() => setFilter({ kind: 'all' })}>
+            <button type="button" className="link-button" onClick={() => {
+              filterRef.current?.focus()
+              setFilter({ kind: 'all' })
+            }}>
               Show all
             </button>
           </p>
         )}
+        {active && !activeSprintView && (
+          <button type="button" className="link-button" onClick={() => {
+            filterRef.current?.focus()
+            setFilter({ kind: 'sprint', sprintId: active.id })
+          }}>
+            Back to {active.name}
+          </button>
+        )}
       </div>
+      <p aria-live="polite" aria-atomic="true" className="visually-hidden">
+        {activeSprintView && moveFeedback ? `${moveFeedback.title}. ${moveFeedback.message}` : null}
+      </p>
       <p id="sprint-filter-help" className="visually-hidden">
         Status tracks progress. Sprint groups planned work. No sprint means product backlog.
       </p>
@@ -216,6 +239,8 @@ export function WorkItemsSection({ project }: { project: Project }) {
 
       <Board
         items={visibleItems}
+        activeSprintView={activeSprintView}
+        moveFeedback={activeSprintView ? moveFeedback ?? undefined : undefined}
         assignees={assignees}
         sprints={sprints}
         assignable={assignable}

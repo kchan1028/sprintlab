@@ -117,6 +117,42 @@ export function SprintsSection({ project, children }: { project: Project; childr
     const unfinished = unfinishedItems(sprint, data.workItems)
     const startCheck = canStartSprint(sprint, data.sprints)
     const open = panel?.sprintId === sprint.id ? panel.kind : null
+    const actions = open === null && (
+      <div className="actions">
+        {sprint.state === 'planned' && (
+          <button type="button" disabled={!startCheck.ok} aria-describedby={!startCheck.ok ? `start-help-${sprint.id}` : undefined} aria-label={`Start ${sprint.name}`} onClick={() => handleStart(sprint)}>
+            Start sprint
+          </button>
+        )}
+        {sprint.state === 'active' && (
+          <button
+            type="button"
+            ref={focusTarget(`complete-${sprint.id}`)}
+            aria-label={`Complete ${sprint.name}`}
+            onClick={() => {
+              setAnnouncement(null)
+              setPanel({ sprintId: sprint.id, kind: 'complete' })
+            }}
+          >
+            Complete sprint
+          </button>
+        )}
+        {sprint.state !== 'planned' && (
+          <button
+            type="button"
+            ref={focusTarget(`notes-${sprint.id}`)}
+            // Accessible name starts with the visible text so voice control can target it.
+            aria-label={`${hasNotes(sprint) ? 'Edit' : 'Add'} review and retro for ${sprint.name}`}
+            onClick={() => {
+              setAnnouncement(null)
+              setPanel({ sprintId: sprint.id, kind: 'notes' })
+            }}
+          >
+            {hasNotes(sprint) ? 'Edit review and retro' : 'Add review and retro'}
+          </button>
+        )}
+      </div>
+    )
     return (
       <li key={sprint.id} className={`sprint-row sprint-${sprint.state}`}>
         <div className="sprint-summary">
@@ -140,45 +176,18 @@ export function SprintsSection({ project, children }: { project: Project; childr
               </p>
             )}
           </div>
-          {open === null && (
-            <div className="actions">
-              {sprint.state === 'planned' && (
-                <button type="button" disabled={!startCheck.ok} aria-describedby={!startCheck.ok ? `start-help-${sprint.id}` : undefined} aria-label={`Start ${sprint.name}`} onClick={() => handleStart(sprint)}>
-                  Start sprint
-                </button>
-              )}
-              {sprint.state === 'active' && (
-                <button
-                  type="button"
-                  ref={focusTarget(`complete-${sprint.id}`)}
-                  aria-label={`Complete ${sprint.name}`}
-                  onClick={() => {
-                    setAnnouncement(null)
-                    setPanel({ sprintId: sprint.id, kind: 'complete' })
-                  }}
-                >
-                  Complete sprint
-                </button>
-              )}
-              {sprint.state !== 'planned' && (
-                <button
-                  type="button"
-                  ref={focusTarget(`notes-${sprint.id}`)}
-                  // Accessible name starts with the visible text so voice control can target it.
-                  aria-label={`${hasNotes(sprint) ? 'Edit' : 'Add'} review and retro for ${sprint.name}`}
-                  onClick={() => {
-                    setAnnouncement(null)
-                    setPanel({ sprintId: sprint.id, kind: 'notes' })
-                  }}
-                >
-                  {hasNotes(sprint) ? 'Edit review and retro' : 'Add review and retro'}
-                </button>
-              )}
-            </div>
-          )}
+          {sprint.state !== 'active' && actions}
         </div>
 
-        {sprint.state === 'active' && <WorkProgress items={items} label="Sprint work" context={sprint.name} />}
+        {sprint.state === 'active' && (
+          <>
+            <WorkProgress items={items} label="Sprint work" context={sprint.name} />
+            <details className="sprint-actions" hidden={open !== null}>
+              <summary>Sprint actions</summary>
+              {actions}
+            </details>
+          </>
+        )}
         {sprint.state === 'planned' && !startCheck.ok && <p id={`start-help-${sprint.id}`} className="field-hint">{startCheck.reason}</p>}
         {open === 'complete' && (
           <CompleteSprintPanel
