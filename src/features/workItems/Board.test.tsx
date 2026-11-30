@@ -179,6 +179,22 @@ describe('Story export', () => {
     expect((vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob).type).toBe('application/pdf')
   })
 
+  it('reports only the latest export when two overlap', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    let failFirst: (error: Error) => void = () => {}
+    vi.mocked(storyPdfBlob).mockImplementationOnce(() => new Promise<Blob>((_, reject) => (failFirst = reject)))
+    renderApp('/projects/p1?sprint=all')
+    const exportButton = screen.getByRole('button', { name: 'Export Fix login as PDF' })
+    await user.click(exportButton)
+    await user.click(exportButton)
+    expect(await screen.findByText('Exported alex-kim-proj-12-fix-login.pdf.')).toBeInTheDocument()
+    failFirst(new Error('late failure'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('Exported alex-kim-proj-12-fix-login.pdf.')).toBeInTheDocument()
+  })
+
   it('says so when the PDF cannot be created', async () => {
     const user = userEvent.setup()
     vi.mocked(storyPdfBlob).mockRejectedValueOnce(new Error('chunk failed'))

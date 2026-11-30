@@ -83,6 +83,9 @@ async function pdfText(download: Download) {
 }
 
 async function expectExportOnCard(item: Locator, accessibleName: string) {
+  // Exactly one export control per card, counting hidden ones (e.g. a leftover inside the closed disclosure).
+  await expect(item.getByRole('button', { name: /export/i, includeHidden: true })).toHaveCount(1)
+  await expect(item.page().getByRole('button', { name: /markdown/i, includeHidden: true })).toHaveCount(0)
   const details = item.locator('details')
   await expect(details).not.toHaveAttribute('open')
   await expect(details.getByRole('button', { name: /Export/ })).toHaveCount(0)

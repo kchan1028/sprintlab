@@ -87,7 +87,12 @@ function fontCanDraw(codePoint: number): boolean {
 export function unprintableCharacters(story: StoryDocument): string[] {
   const text = [story.heading, ...story.details.flat(), story.description, ...story.criteria, ...story.comments].join('\n')
   const missing = new Set<string>()
-  for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)) {
+  // Whole characters as the reader sees them (a flag is one); code points where Segmenter is missing.
+  const segments =
+    typeof Intl.Segmenter === 'function'
+      ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), ({ segment }) => segment)
+      : Array.from(text)
+  for (const segment of segments) {
     if (/^\s+$/u.test(segment)) continue
     if ([...segment].some((char) => !fontCanDraw(char.codePointAt(0)!))) missing.add(segment)
   }

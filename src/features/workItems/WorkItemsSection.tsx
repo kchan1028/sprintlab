@@ -40,6 +40,8 @@ export function WorkItemsSection({ project }: { project: Project }) {
   const [exportError, setExportError] = useState<string | null>(null)
   const pendingFocus = useRef<string | null>(null)
   const filterRef = useRef<HTMLSelectElement>(null)
+  /** Counts exports, so only the latest one updates the messages when several overlap. */
+  const latestExport = useRef(0)
   const [searchParams, setSearchParams] = useSearchParams()
   const { returnTo, focusTarget } = useFocusReturn()
 
@@ -103,15 +105,20 @@ export function WorkItemsSection({ project }: { project: Project }) {
     const sprintName = sprints.find((s) => s.id === item.sprintId)?.name ?? null
     const story = storyDocument(item, { assigneeName, projectName: project.name, sprintName })
     const filename = storyExportFilename(item, assigneeName)
+    const request = ++latestExport.current
     setExportError(null)
     setExportStatus(`Preparing the PDF for “${item.title}”…`)
+    let blob: Blob
     try {
-      downloadBlob(filename, await storyPdfBlob(story))
+      blob = await storyPdfBlob(story)
     } catch {
+      if (request !== latestExport.current) return
       setExportStatus('')
       setExportError(`Couldn’t create the PDF for “${item.title}”. Check your connection and try again.`)
       return
     }
+    downloadBlob(filename, blob)
+    if (request !== latestExport.current) return
     const missing = unprintableCharacters(story)
     setExportStatus(
       missing.length

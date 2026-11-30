@@ -59,6 +59,16 @@ describe('unprintableCharacters', () => {
     expect(unprintableCharacters(withText('登录 登 🚀 🇺🇸 → ✓ ☐ مرحبا'))).toEqual(['登', '录', '🚀', '🇺🇸', '→', '✓', '☐', 'م', 'ر', 'ح', 'ب', 'ا'])
   })
 
+  it('still works, per code point, in browsers without Intl.Segmenter', () => {
+    const segmenter = Intl.Segmenter
+    try {
+      Object.defineProperty(Intl, 'Segmenter', { value: undefined, configurable: true, writable: true })
+      expect(unprintableCharacters(withText('Café 登 ✓'))).toEqual(['登', '✓'])
+    } finally {
+      Object.defineProperty(Intl, 'Segmenter', { value: segmenter, configurable: true, writable: true })
+    }
+  })
+
   it('checks every part of the story', () => {
     expect(unprintableCharacters({ ...story, heading: '[K] 一', details: [['Assignee', '二']], criteria: ['三'], comments: ['四'] })).toEqual(['一', '二', '三', '四'])
   })
