@@ -170,6 +170,24 @@ describe('Jira issue exports', () => {
       'Fix brakes,BIKE-1,"* Stops safely\nKeeps the notes\n\n  Still separate"\n',
     )
     expect(plain).toMatchObject({ ok: true, issues: [{ acceptanceCriteria: ['Stops safely', 'Keeps the notes', 'Still separate'] }] })
+    const beforeMarker = checkJiraCsv(
+      'Summary,Issue key,Acceptance Criteria\n' +
+      'Fix brakes,BIKE-1,"First criterion\n  Second criterion\n* Third criterion"\n',
+    )
+    expect(beforeMarker).toMatchObject({
+      ok: true,
+      issues: [{ acceptanceCriteria: ['First criterion', 'Second criterion', 'Third criterion'] }],
+    })
+    const emptyMarkers = checkJiraCsv(
+      'Summary,Issue key,Acceptance Criteria\n' +
+      'Fix brakes,BIKE-1,"* \n# \n* Real"\n',
+    )
+    expect(emptyMarkers).toMatchObject({ ok: true, issues: [{ acceptanceCriteria: ['Real'] }] })
+    const onlyMarker = checkJiraCsv(
+      'Summary,Issue key,Acceptance Criteria\n' +
+      'Fix brakes,BIKE-1,"* "\n',
+    )
+    expect(onlyMarker).toMatchObject({ ok: true, issues: [{ acceptanceCriteria: [] }] })
   })
 
   it('keeps comments off the description when the export has no Description column', () => {

@@ -84,7 +84,7 @@ const jiraCriteriaColumn = /^acceptance criteria$|^custom field \(acceptance cri
 
 const jiraCriterionMarker = /^(?:[*#]+|[-+•]|\d{1,3}[.)])\s+(?:(?:\[[ xX]\])\s*)?(.*)$/
 
-/** One criterion per line. Jira list markers (`*`, `#`, nested runs) and checklist boxes are labels, not part of the criterion. */
+/** One criterion per line. Jira list markers (`*`, `#`, nested runs) and checklist boxes are labels, not part of the criterion. An empty marker is dropped. An indented line continues only the list item directly above it. */
 function jiraAcceptanceCriteria(cells: readonly string[]): string[] {
   return cells.flatMap(criteriaInCell)
 }
@@ -100,8 +100,12 @@ function criteriaInCell(cell: string): string[] {
       parsed.push({ boundary: true })
       continue
     }
-    const match = jiraCriterionMarker.exec(line.trim())
+    const match = jiraCriterionMarker.exec(line.trimStart())
     const text = (match ? match[1] : line.trim()).trim()
+    if (match && !text) {
+      parsed.push({ boundary: true })
+      continue
+    }
     if (!text) continue
     parsed.push({ boundary: false, item: match !== null, indent: /^\s/.test(line), text })
   }
@@ -109,12 +113,12 @@ function criteriaInCell(cell: string): string[] {
     return parsed.flatMap((line) => line.boundary ? [] : [line.text])
   }
   const criteria: string[] = []
-  let boundary = false
+  let openList = false
   for (const line of parsed) {
-    if (line.boundary) { boundary = true; continue }
-    if (line.item || criteria.length === 0 || boundary || !line.indent) criteria.push(line.text)
-    else criteria[criteria.length - 1] += ` ${line.text}`
-    boundary = false
+    if (line.boundary) { openList = false; continue }
+    if (line.item) { criteria.push(line.text); openList = true; continue }
+    if (openList && line.indent) criteria[criteria.length - 1] += ` ${line.text}`
+    else { criteria.push(line.text); openList = false }
   }
   return criteria
 }
