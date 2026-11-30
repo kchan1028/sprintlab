@@ -1,6 +1,5 @@
 import { Link } from 'react-router'
-import type { RefObject } from 'react'
-import type { Assignee, CustomStatus, Sprint, Status, WorkItem } from '../../domain/types'
+import type { Assignee, CustomStatus, Sprint, WorkItem } from '../../domain/types'
 import { PRIORITY_LABELS, projectStatuses, TYPE_LABELS } from '../../domain/workItem'
 
 interface BoardProps {
@@ -9,12 +8,8 @@ interface BoardProps {
   assignees: Assignee[]
   /** All of the project's sprints; completed ones only appear on items already in them. */
   sprints: Sprint[]
-  /** Id of an item whose status control should take focus after it renders in its new column. */
-  pendingFocus: RefObject<string | null>
   issueHref: (item: WorkItem) => string
   activeSprintView?: boolean
-  moveFeedback?: { itemId: string; message: string }
-  onMove: (item: WorkItem, status: Status) => void
 }
 
 function criteriaLabel(count: number) {
@@ -26,11 +21,8 @@ export function Board({
   customStatuses,
   assignees,
   sprints,
-  pendingFocus,
   issueHref,
   activeSprintView = false,
-  moveFeedback,
-  onMove,
 }: BoardProps) {
   const columns = projectStatuses(customStatuses)
   const assigneeNames = new Map(assignees.map((person) => [person.id, person.name]))
@@ -57,7 +49,7 @@ export function Board({
             ) : (
               <ul className="card-list">
                 {columnItems.map((item) => {
-                  const selectId = `status-${item.id}`
+                  const jiraStatus = item.jiraFields?.find((field) => field.name.trim().toLowerCase() === 'status')?.value.trim()
                   const current = sprints.find((s) => s.id === item.sprintId)
                   return (
                     <li key={item.id} className="card">
@@ -73,32 +65,7 @@ export function Board({
                       {item.assigneeId && <p className="item-meta">SprintLab assignee: {assigneeNames.get(item.assigneeId) ?? 'Unknown assignee'}</p>}
                       {item.jiraAssignee !== undefined && <p className="item-meta">Jira assignee: {item.jiraAssignee ?? 'Unassigned'}</p>}
                       {!activeSprintView && <p className="card-sprint">{current ? `Sprint: ${current.name}` : 'No sprint assigned'}</p>}
-                      <div className="card-actions">
-                        {moveFeedback?.itemId === item.id && <p className="move-feedback">{moveFeedback.message}</p>}
-                        <label className="visually-hidden" htmlFor={selectId}>Status of {item.title}</label>
-                        <select
-                          id={selectId}
-                          value={item.status}
-                          onChange={(e) => onMove(item, e.target.value as Status)}
-                          ref={(el) => {
-                            if (el && pendingFocus.current === item.id) {
-                              if (activeSprintView) {
-                                el.focus({ preventScroll: true })
-                                el.parentElement?.scrollIntoView?.({ block: 'nearest' })
-                              } else {
-                                el.focus()
-                              }
-                              pendingFocus.current = null
-                            }
-                          }}
-                        >
-                          {columns.map(({ id: s, name }) => (
-                            <option key={s} value={s}>
-                              {name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                      <p className="item-meta card-status">{jiraStatus ? `Jira status: ${jiraStatus}` : `Status: ${name}`}</p>
                     </li>
                   )
                 })}

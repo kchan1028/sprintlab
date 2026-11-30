@@ -63,50 +63,54 @@ describe('Board', () => {
     expect(within(column('Backlog')).queryByText('No items')).not.toBeInTheDocument()
   })
 
-  it('moves an item with its status control, saves it, and keeps focus on it', async () => {
+  it('moves an item from the issue page and saves the change', async () => {
     const user = userEvent.setup()
     vi.spyOn(Date.prototype, 'toISOString').mockReturnValue('2026-11-15T10:00:00.000Z')
     renderApp('/projects/p1')
 
-    await user.selectOptions(screen.getByLabelText('Status of Export data'), 'Review')
+    await user.click(screen.getByRole('link', { name: 'Export data' }))
+    const status = screen.getByLabelText('Status')
+    status.focus()
+    await user.selectOptions(status, 'Review')
+    expect(status).toHaveFocus()
+    await user.click(screen.getByRole('link', { name: 'Back to board' }))
 
     expect(within(column('Review')).getByRole('heading', { name: 'Export data' })).toBeInTheDocument()
     expect(within(column('Backlog')).getByText('No items')).toBeInTheDocument()
-    expect(screen.getByLabelText('Status of Export data')).toHaveFocus()
     expect(storedItem('w1')).toMatchObject({ status: 'review', updatedAt: '2026-11-15T10:00:00.000Z' })
   })
 
-  it('shows the Jira issue key on an imported item', () => {
+  it('shows the imported Jira status as read-only text and falls back to the local status', () => {
     saveData({
       ...emptyData(),
       projects: [project],
       workItems: [
-        { ...item('w1', 'Fix brakes', 'backlog'), jiraIssueKey: 'BIKE-53' },
+        { ...item('w1', 'Fix brakes', 'backlog'), jiraIssueKey: 'BIKE-53', jiraFields: [{ name: ' Status ', value: 'Needs triage' }] },
         item('w2', 'Local only', 'ready'),
       ],
     })
     renderApp('/projects/p1')
     expect(within(column('Backlog')).getByText('Jira issue: BIKE-53')).toBeInTheDocument()
+    expect(within(column('Backlog')).getByText('Jira status: Needs triage')).toBeInTheDocument()
+    expect(within(column('Backlog')).queryByRole('combobox')).not.toBeInTheDocument()
+    expect(within(column('Ready')).getByText('Status: Ready')).toBeInTheDocument()
     expect(within(column('Ready')).queryByText(/Jira issue:/)).not.toBeInTheDocument()
   })
 
   it('can be operated by keyboard alone', async () => {
     const user = userEvent.setup()
     renderApp('/projects/p1')
-    const control = screen.getByLabelText('Status of Fix crash')
-    control.focus()
-    await user.keyboard('{ArrowDown}')
-    // Native selects change on arrow keys in browsers; jsdom does not emulate that,
-    // so assert the control is a focusable, labelled native select instead.
-    expect(control.tagName).toBe('SELECT')
-    expect(control).toHaveFocus()
-    expect(control).toHaveAccessibleName('Status of Fix crash')
+    screen.getByRole('link', { name: 'Fix crash' }).focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('heading', { name: /^Fix crash$/ })).toHaveFocus()
+    expect(screen.getByLabelText('Status').tagName).toBe('SELECT')
   })
 
   it('keeps items moved to Done after a reload', async () => {
     const user = userEvent.setup()
     const { unmount } = renderApp('/projects/p1')
-    await user.selectOptions(screen.getByLabelText('Status of Fix crash'), 'Done')
+    await user.click(screen.getByRole('link', { name: 'Fix crash' }))
+    await user.selectOptions(screen.getByLabelText('Status'), 'Done')
     unmount()
     renderApp('/projects/p1')
     expect(within(column('Done')).getByRole('heading', { name: 'Fix crash' })).toBeInTheDocument()

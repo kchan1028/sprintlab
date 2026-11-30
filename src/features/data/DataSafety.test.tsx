@@ -324,7 +324,10 @@ describe('Jira CSV import', () => {
     await user.click(screen.getByRole('link', { name: 'Keep me' }))
     const column = screen.getByRole('region', { name: /Waiting on vendor/ })
     expect(within(column).getByRole('heading', { name: 'New title' })).toBeInTheDocument()
-    await user.selectOptions(within(column).getByRole('combobox', { name: 'Status of New title' }), 'done')
+    await user.click(within(column).getByRole('link', { name: 'New title' }))
+    await user.selectOptions(screen.getByLabelText('Status'), 'done')
+    await user.click(screen.getByRole('link', { name: 'Back to board' }))
+    expect(within(screen.getByRole('region', { name: /^Done/ })).getByText('Jira status: waiting on Vendor')).toBeInTheDocument()
     expect(stored().workItems.find((item) => item.jiraIssueKey === 'BIKE-62')?.status).toBe('done')
   })
 
