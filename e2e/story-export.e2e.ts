@@ -5,6 +5,7 @@ import { expect, test, type Download, type Locator, type Page } from '@playwrigh
 // @covers src/features/workItems/WorkItemsSection.tsx
 // @covers src/domain/storyExport.ts
 // @covers src/lib/download.ts
+// @covers src/lib/storyPdf.ts
 
 const NOW = '2026-11-01T00:00:00.000Z'
 
@@ -65,10 +66,13 @@ function card(page: Page, column: RegExp, title: string) {
     .filter({ has: page.getByRole('heading', { name: title, exact: true }) })
 }
 
-async function markdownOf(download: Download) {
+/** The downloaded file's bytes as Latin-1 text: enough to read the PDF header and its plain-text title. */
+async function pdfOf(download: Download) {
   const path = await download.path()
   expect(path).toBeTruthy()
-  return readFile(path!, 'utf8')
+  const pdf = await readFile(path!, 'latin1')
+  expect(pdf.startsWith('%PDF-')).toBe(true)
+  return pdf
 }
 
 async function expectExportOnCard(item: Locator, accessibleName: string) {
@@ -86,46 +90,52 @@ async function expectExportOnCard(item: Locator, accessibleName: string) {
   return exportButton
 }
 
-test('Export sits on the card and downloads Markdown without opening details', { tag: '@smoke' }, async ({ page }) => {
+test('Export sits on the card and downloads a PDF without opening details', { tag: '@smoke' }, async ({ page }) => {
   await seed(page)
   await page.goto('/projects/p1')
 
   const story = card(page, /^In Progress/, 'Fix login')
-  const storyExport = await expectExportOnCard(story, 'Export Fix login as Markdown')
+  const storyExport = await expectExportOnCard(story, 'Export Fix login as PDF')
   await expect(story.getByRole('button', { name: 'Edit Fix login' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Export as Markdown for Fix login' })).toHaveCount(0)
 
   const storyDownload = page.waitForEvent('download')
   await storyExport.click()
   const storyFile = await storyDownload
-  expect(storyFile.suggestedFilename()).toBe('sprintlab-alex-kim-proj-12-fix-login.md')
-  const storyMarkdown = await markdownOf(storyFile)
-  expect(storyMarkdown).toMatch(/^# Fix login\n/)
-  expect(storyMarkdown).toContain('- Ticket: PROJ-12')
-  expect(storyMarkdown).toContain('- Project: Bike calculator')
-  expect(storyMarkdown).toContain('- Type: Story')
-  expect(storyMarkdown).toContain('- Status: In Progress')
-  expect(storyMarkdown).toContain('- Priority: High')
-  expect(storyMarkdown).toContain('- Assignee: Alex Kim')
-  expect(storyMarkdown).toContain('- Sprint: No sprint')
-  expect(storyMarkdown).toContain('Users cannot sign in.')
-  expect(storyMarkdown).toContain('- [ ] Session survives reload')
+  expect(storyFile.suggestedFilename()).toBe('alex-kim-proj-12-fix-login.pdf')
+  // The PDF's title is the Jira-style "[KEY] Summary" heading.
+  expect(await pdfOf(storyFile)).toContain('([PROJ-12] Fix login)')
+  await expect(page.getByRole('status').filter({ hasText: 'Exported alex-kim-proj-12-fix-login.pdf.' })).toBeVisible()
   await expect(story.locator('details')).not.toHaveAttribute('open')
 
   const bug = card(page, /^Backlog/, 'Crash on save')
-  const bugExport = await expectExportOnCard(bug, 'Export Crash on save as Markdown')
+  const bugExport = await expectExportOnCard(bug, 'Export Crash on save as PDF')
   const bugDownload = page.waitForEvent('download')
   await bugExport.click()
   const bugFile = await bugDownload
-  expect(bugFile.suggestedFilename()).toBe('sprintlab-unassigned-3f9a2c1b-crash-on-save.md')
-  const bugMarkdown = await markdownOf(bugFile)
-  expect(bugMarkdown).toMatch(/^# Crash on save\n/)
-  expect(bugMarkdown).toContain('- Ticket: 3f9a2c1b')
-  expect(bugMarkdown).toContain('- Type: Bug')
-  expect(bugMarkdown).toContain('- Assignee: Unassigned')
-  expect(bugMarkdown).toContain('No description.')
-  expect(bugMarkdown).toContain('- [ ] The save error stays on screen')
+  expect(bugFile.suggestedFilename()).toBe('unassigned-3f9a2c1b-crash-on-save.pdf')
+  expect(await pdfOf(bugFile)).toContain('([3f9a2c1b] Crash on save)')
   await expect(bug.locator('details')).not.toHaveAttribute('open')
+})
+
+test('exporting leaves the board and the stored story intact', async ({ page }) => {
+  // pdfmake rewrites the lists it is given; the story's own criteria must never be handed to it.
+  await seed(page)
+  await page.goto('/projects/p1')
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+
+  const story = card(page, /^In Progress/, 'Fix login')
+  const download = page.waitForEvent('download')
+  await (await expectExportOnCard(story, 'Export Fix login as PDF')).click()
+  await download
+  await expect(page.getByRole('status').filter({ hasText: 'Exported' })).toBeVisible()
+
+  await story.locator('summary').click()
+  await expect(story.getByRole('listitem').filter({ hasText: 'Session survives reload' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toHaveCount(0)
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('sprintlab:data') ?? '{}'))
+  expect(stored.workItems.find((item: { id: string }) => item.id === 'w-jira').acceptanceCriteria).toEqual(['Session survives reload'])
+  expect(errors).toEqual([])
 })
 
 test('Export stays on the card while a form hides Edit', async ({ page }) => {
@@ -137,11 +147,11 @@ test('Export stays on the card while a form hides Edit', async ({ page }) => {
 
   const story = card(page, /^In Progress/, 'Fix login')
   await expect(story.getByRole('button', { name: 'Edit Fix login' })).toHaveCount(0)
-  const exportButton = await expectExportOnCard(story, 'Export Fix login as Markdown')
+  const exportButton = await expectExportOnCard(story, 'Export Fix login as PDF')
 
   const download = page.waitForEvent('download')
   await exportButton.click()
-  expect((await download).suggestedFilename()).toBe('sprintlab-alex-kim-proj-12-fix-login.md')
+  expect((await download).suggestedFilename()).toBe('alex-kim-proj-12-fix-login.pdf')
   await expect(story.locator('details')).not.toHaveAttribute('open')
   await expect(page.getByRole('heading', { name: 'New work item', level: 3 })).toBeVisible()
 })
