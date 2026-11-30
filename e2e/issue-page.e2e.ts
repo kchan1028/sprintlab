@@ -268,7 +268,8 @@ test('editing on the issue page disables status and sprint until cancel or save'
   await page.getByRole('link', { name: 'Back to board' }).click()
   await expect(page.getByRole('button', { name: 'New work item' })).toBeEnabled()
   await expect(page.getByLabel('Show', { exact: true })).toBeEnabled()
-  await expect(card(page, title).getByLabel(`Status of ${title}`)).toBeEnabled()
+  await expect(card(page, title).locator('.card-status')).toHaveText('Status: In Progress')
+  await expect(card(page, title).getByRole('link', { name: title, exact: true })).toBeEnabled()
   await expect(card(page, 'Local only').getByRole('link', { name: 'Local only', exact: true })).toBeEnabled()
 })
 
@@ -277,10 +278,7 @@ test('the issue link keeps the all-items filter on the way back to the board', a
   await page.goto('/projects/p1?sprint=all')
 
   const itemCard = card(page, 'Fix brakes')
-  await itemCard.getByLabel('Status of Fix brakes').click()
-  await expect(page).toHaveURL(/\/projects\/p1\?sprint=all$/)
-  await expect(page.locator('.issue-page')).toHaveCount(0)
-
+  await expect(itemCard.locator('.card-status')).toHaveText('Status: In Progress')
   await itemCard.getByRole('link', { name: 'Fix brakes', exact: true }).click()
   await expect(page).toHaveURL(/\/projects\/p1\/issues\/w-rich\?sprint=all/)
   const form = page.getByRole('form', { name: 'Edit issue', exact: true })

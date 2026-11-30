@@ -26,7 +26,7 @@ async function openIssue(page: Page, title: string) {
   await expect(issue(page).getByRole('heading', { name: title, exact: true })).toBeFocused()
 }
 
-test('a card opens one issue at a time from the title or the card body, and the status select stays on the board', { tag: '@smoke' }, async ({ page }) => {
+test('a card opens one issue at a time from the title or the card body, and status stays plain text on the board', { tag: '@smoke' }, async ({ page }) => {
   await openDemo(page)
 
   const dataSafety = 'Data safety: delete, export and import'
@@ -36,7 +36,7 @@ test('a card opens one issue at a time from the title or the card body, and the 
   const accessLink = accessCard.getByRole('link', { name: accessibility, exact: true })
   const boardUrl = page.url()
 
-  await accessCard.getByLabel(`Status of ${accessibility}`).click()
+  await expect(accessCard.locator('.card-status')).toHaveText('Status: Review')
   await expect(page).toHaveURL(boardUrl)
   await expect(issue(page)).toHaveCount(0)
 
@@ -72,18 +72,17 @@ test('Issue status on the page shows the move and leaves the board card without 
   const title = 'Data safety: delete, export and import'
   await openIssue(page, title)
   const issueStatus = issue(page).getByLabel('Status', { exact: true })
-  await issueStatus.selectOption('ready')
+  await issueStatus.selectOption({ label: 'Ready' })
 
   await expect(issue(page)).toBeVisible()
   await expect(issue(page).getByRole('heading', { name: title, exact: true })).toBeVisible()
   await expect(issueStatus).toHaveValue('ready')
   await expect(issue(page).getByRole('status')).toHaveText('Moved to Ready.')
-
+  await expect(issue(page).getByRole('heading', { name: title, exact: true })).toBeFocused()
   await page.getByRole('link', { name: 'Back to board' }).click()
   const itemCard = card(page, title)
-  await expect(itemCard.getByLabel(`Status of ${title}`)).toHaveValue('ready')
-  await expect(itemCard.getByLabel(`Status of ${title}`)).not.toBeFocused()
-  await expect(itemCard.locator('.card-actions .move-feedback')).toHaveCount(0)
+  await expect(itemCard.locator('.card-status')).toHaveText('Status: Ready')
+  await expect(page.locator('.move-feedback')).toHaveCount(0)
   await expect(page.locator('.board-column[data-status="ready"]').getByRole('heading', { name: title, exact: true })).toBeVisible()
 })
 
@@ -133,16 +132,14 @@ test('editing stays on the issue page and a saved title comes back to the board'
   await expect(card(page, 'Accessibility follow-up').getByRole('link', { name: 'Accessibility follow-up', exact: true })).toBeVisible()
 })
 
-test('the title link covers the card on a wide screen and on a phone, and the status select stays clickable', async ({ page }) => {
+test('the title link covers the card on a wide screen and on a phone, and the status text stays in the card', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await openDemo(page)
   const title = 'Data safety: delete, export and import'
   const itemCard = card(page, title)
+  const status = itemCard.locator('.card-status')
 
-  async function topTag(target: 'badge' | 'select') {
-    const locator = target === 'badge'
-      ? itemCard.locator('.badge')
-      : itemCard.getByLabel(`Status of ${title}`)
+  async function topTag(locator: ReturnType<Page['locator']>) {
     await locator.scrollIntoViewIfNeeded()
     const box = await locator.boundingBox()
     expect(box).not.toBeNull()
@@ -152,15 +149,17 @@ test('the title link covers the card on a wide screen and on a phone, and the st
     return page.evaluate(`document.elementFromPoint(${x}, ${y})?.tagName ?? ''`)
   }
 
-  expect(await topTag('badge')).toBe('A')
-  expect(await topTag('select')).toBe('SELECT')
+  await expect(status).toHaveText('Status: In Progress')
+  expect(await topTag(itemCard.locator('.badge'))).toBe('A')
   const wide = await itemCard.boundingBox()
-  expect(wide).not.toBeNull()
+  const wideStatus = await status.boundingBox()
+  expect(wide && wideStatus).toBeTruthy()
   expect(wide!.width).toBeGreaterThan(200)
+  expect(wideStatus!.y).toBeGreaterThanOrEqual(wide!.y)
 
   await page.setViewportSize({ width: 390, height: 844 })
-  expect(await topTag('badge')).toBe('A')
-  expect(await topTag('select')).toBe('SELECT')
+  expect(await topTag(itemCard.locator('.badge'))).toBe('A')
+  await expect(status).toHaveText('Status: In Progress')
   const narrow = await itemCard.boundingBox()
   expect(narrow).not.toBeNull()
   expect(narrow!.width).toBeLessThanOrEqual(390)

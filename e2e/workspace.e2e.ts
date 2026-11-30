@@ -121,7 +121,10 @@ test('project and sprint progress update from real status changes and retain the
   await expect(progress).toHaveAttribute('value', '1')
   await expect(progress).toHaveAttribute('max', '3')
   await page.getByRole('link', { name: 'View sprint board', exact: true }).click()
-  await page.getByLabel('Status of Data safety: delete, export and import').selectOption('done')
+  const title = 'Data safety: delete, export and import'
+  await page.getByRole('link', { name: title, exact: true }).click()
+  await page.getByLabel('Status', { exact: true }).selectOption({ label: 'Done' })
+  await page.getByRole('link', { name: 'Back to board' }).click()
   await page.getByRole('link', { name: 'Sprints', exact: true }).click()
   await expect(progress).toHaveAttribute('value', '2')
   await expect(progress).toHaveAttribute('aria-valuetext', '2 of 3 items done')

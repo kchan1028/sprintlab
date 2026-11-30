@@ -71,7 +71,9 @@ test('@smoke the board shows a Jira issue key on an imported card and omits it o
   await page.getByRole('link', { name: 'Back to board' }).click()
   await expect(local.getByText(/Jira issue:/)).toHaveCount(0)
 
-  await imported.getByLabel('Status of Fix brakes').selectOption('ready')
+  await imported.getByRole('link', { name: 'Fix brakes', exact: true }).click()
+  await page.getByLabel('Status', { exact: true }).selectOption({ label: 'Ready' })
+  await page.getByRole('link', { name: 'Back to board' }).click()
   const moved = card(page, /^Ready/, 'Fix brakes')
   await expect(moved.getByText('Jira issue: BIKE-53', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: /^Backlog/ }).getByText(/Jira issue:/)).toHaveCount(0)

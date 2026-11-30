@@ -60,10 +60,9 @@ async function openDemo(page: Page) {
   await page.getByRole('link', { name: 'SprintLab (demo)' }).click()
 }
 
-async function selectedLabelFits(select: Locator) {
-  const room: { label: string; spare: number } = await select.evaluate((element) => {
-    const selected = element.querySelector('option:checked')
-    const label = selected?.textContent ?? ''
+async function statusLabelFits(status: Locator) {
+  const room: { label: string; spare: number } = await status.evaluate((element) => {
+    const label = element.textContent ?? ''
     const view = element.ownerDocument.defaultView
     if (!view) return { label, spare: 0 }
     const computed = view.getComputedStyle(element)
@@ -76,9 +75,8 @@ async function selectedLabelFits(select: Locator) {
     const padding = Number.parseFloat(computed.paddingLeft) + Number.parseFloat(computed.paddingRight)
     return { label, spare: element.clientWidth - padding - textWidth }
   })
-  expect(room.label).toBe('In Progress')
-  // The native menu arrow sits inside the control, past the text and padding.
-  expect(room.spare).toBeGreaterThanOrEqual(16)
+  expect(room.label).toBe('Status: In Progress')
+  expect(room.spare).toBeGreaterThanOrEqual(0)
 }
 
 // Chromium paints the bar on ::-webkit-progress-* and leaves those pseudos' computed styles empty.
@@ -191,23 +189,25 @@ test('a press keeps the button at full size', async ({ page }) => {
 test('a narrow board column keeps the full status label under the title link @smoke', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await openDemo(page)
-  const select = page.getByLabel('Status of Data safety: delete, export and import')
-  const title = page.getByRole('link', { name: 'Data safety: delete, export and import', exact: true })
-  await expect(select).toHaveValue('in_progress')
-  const narrowSelect = await select.boundingBox()
-  const narrowTitle = await title.boundingBox()
-  expect(narrowSelect && narrowTitle).toBeTruthy()
-  expect(narrowSelect!.y).toBeGreaterThanOrEqual(narrowTitle!.y + narrowTitle!.height - 1)
-  await selectedLabelFits(select)
+  const title = 'Data safety: delete, export and import'
+  const card = page.locator('.card').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+  const status = card.locator('.card-status')
+  const titleLink = card.getByRole('link', { name: title, exact: true })
+  await expect(status).toHaveText('Status: In Progress')
+  const narrowStatus = await status.boundingBox()
+  const narrowTitle = await titleLink.boundingBox()
+  expect(narrowStatus && narrowTitle).toBeTruthy()
+  expect(narrowStatus!.y).toBeGreaterThanOrEqual(narrowTitle!.y + narrowTitle!.height - 1)
+  await statusLabelFits(status)
 
   await page.setViewportSize({ width: 960, height: 900 })
-  const wideSelect = await select.boundingBox()
-  const wideTitle = await title.boundingBox()
-  expect(wideSelect && wideTitle).toBeTruthy()
-  expect(wideSelect!.y).toBeGreaterThanOrEqual(wideTitle!.y + wideTitle!.height - 1)
+  const wideStatus = await status.boundingBox()
+  const wideTitle = await titleLink.boundingBox()
+  expect(wideStatus && wideTitle).toBeTruthy()
+  expect(wideStatus!.y).toBeGreaterThanOrEqual(wideTitle!.y + wideTitle!.height - 1)
   const floor = Number(await page.evaluate('parseFloat(getComputedStyle(document.documentElement).fontSize) * 10.5'))
-  expect(wideSelect!.width).toBeGreaterThanOrEqual(floor - 1)
-  await selectedLabelFits(select)
+  expect(wideStatus!.width).toBeGreaterThanOrEqual(floor - 1)
+  await statusLabelFits(status)
 })
 
 test('the current page keeps its fill and accent underline', async ({ page }) => {

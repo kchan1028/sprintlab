@@ -22,7 +22,7 @@ Built to explore product and frontend engineering decisions: what to prioritize 
 
 1. Open the [demo](https://kchan1028.github.io/sprintlab/) and choose **add a demo project**. The sample is added beside any existing projects in that browser.
 2. Open **SprintLab (demo)**. The active sprint's goal and three assigned items appear first; **Show all** reveals the full project backlog.
-3. Open a board card to view its issue, edit it, assign a sprint, or export a PDF. Change **Status** on the card to move it through the board.
+3. Open a board card to view its issue, edit it, assign a sprint, or export a PDF. Change **Status** on the issue page to move the card. Imported cards show the status from the Jira CSV when it is available.
 4. Open **Complete sprint** to inspect the carryover decision. **Cancel** leaves the sprint unchanged.
 
 Jira CSV imports create a board column for each status name missing from the destination project. The preview lists the new columns, and later imports reuse them even if capitalization differs. A status in Jira’s Done category counts as completed work.

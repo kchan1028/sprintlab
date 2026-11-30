@@ -58,7 +58,9 @@ describe('Visible work progress', () => {
 
   it('updates when status changes and keeps the new progress after a reload', async () => {
     const firstView = renderApp('/projects/p1')
-    await userEvent.selectOptions(screen.getByLabelText('Status of Ready story'), 'done')
+    await userEvent.click(screen.getByRole('link', { name: 'Ready story' }))
+    await userEvent.selectOptions(screen.getByLabelText('Status'), 'done')
+    await userEvent.click(screen.getByRole('link', { name: 'Back to board' }))
     await userEvent.click(screen.getByRole('link', { name: 'Sprints' }))
     expect(screen.getByRole('progressbar', { name: 'Sprint work for Current goal' })).toHaveAttribute('value', '2')
     firstView.unmount()

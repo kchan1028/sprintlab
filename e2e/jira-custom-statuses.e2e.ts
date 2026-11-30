@@ -173,11 +173,17 @@ test('@smoke a Jira import adds a column for each unmatched status and reuses it
   await expect(column(page, /^In Progress/).getByRole('heading', { name: 'Known column' })).toBeVisible()
   await expect(column(page, /^Backlog/).getByRole('heading', { name: 'Odd flow' })).toHaveCount(0)
 
-  const vendor = column(page, /^Waiting on vendor/).getByLabel('Status of Custom flow')
+  const vendorCard = column(page, /^Waiting on vendor/).locator('.card').filter({ has: page.getByRole('heading', { name: 'Custom flow', exact: true }) })
+  await expect(vendorCard.locator('.card-status')).toHaveText('Jira status: Waiting on vendor')
+  await vendorCard.getByRole('link', { name: 'Custom flow', exact: true }).click()
+  const vendor = page.getByLabel('Status', { exact: true })
   await expect(vendor.locator('option')).toHaveText([
     'Backlog', 'Ready', 'In Progress', 'Review', 'Done',
     ...CUSTOM_COLUMNS.map(([name]) => name),
   ])
+  await expect(vendor.locator('option:checked')).toHaveText('Waiting on vendor')
+  await page.getByRole('link', { name: 'Back to board' }).click()
+  await expect(column(page, /^Waiting on vendor/)).toBeVisible()
   expect(await labelColor(page, 'Waiting on vendor')).toBe(await labelColor(page, 'In Progress'))
   expect(await labelColor(page, 'Reconciled')).toBe(await labelColor(page, 'Done'))
   expect(await labelColor(page, 'Code Review')).toBe(await labelColor(page, 'Backlog'))
@@ -267,18 +273,25 @@ test('@smoke a done-category status counts as done on the sprint, and other cust
   await expect(breakdown.locator('dt', { hasText: /^Waiting on vendor$/ })).toHaveCSS('overflow-wrap', 'anywhere')
 
   await page.getByRole('link', { name: 'View sprint board', exact: true }).click()
-  const live = page.locator('.work-section p[aria-live="polite"]')
-  await page.getByLabel('Status of Still open').selectOption('custom:1')
-  await expect(page.getByLabel('Status of Still open')).toBeFocused()
-  await expect(page.locator('.move-feedback')).toHaveText('Moved to Waiting on vendor.')
-  await expect(live).toHaveText('Still open. Moved to Waiting on vendor.')
+
+  async function moveTo(title: string, label: string) {
+    await page.getByRole('link', { name: title, exact: true }).click()
+    const status = page.getByLabel('Status', { exact: true })
+    await status.selectOption({ label })
+    await expect(status.locator('option:checked')).toHaveText(label)
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeFocused()
+    await expect(page.locator('.issue-page').getByRole('status')).toHaveText(`Moved to ${label}.`)
+    await page.getByRole('link', { name: 'Back to board' }).click()
+    await expect(page.locator('.move-feedback')).toHaveCount(0)
+    await expect(page.locator('.card').filter({ has: page.getByRole('heading', { name: title, exact: true }) }).locator('.card-status')).toHaveText(`Status: ${label}`)
+  }
+
+  await moveTo('Still open', 'Waiting on vendor')
   await page.getByRole('link', { name: 'Sprints', exact: true }).click()
   await expect(progress).toHaveAttribute('aria-valuetext', '1 of 3 items done')
   await page.getByRole('link', { name: 'Board', exact: true }).click()
 
-  await page.getByLabel('Status of Vendor wait').selectOption('custom:2')
-  await expect(page.locator('.move-feedback')).toHaveText('Moved to Reconciled. 2 of 3 items done.')
-  await expect(live).toHaveText('Vendor wait. Moved to Reconciled. 2 of 3 items done.')
+  await moveTo('Vendor wait', 'Reconciled')
   await page.getByRole('link', { name: 'Sprints', exact: true }).click()
   await expect(progress).toHaveAttribute('aria-valuetext', '2 of 3 items done')
 
@@ -372,7 +385,8 @@ test('a completed sprint keeps its status when a reimport would add a new column
   await page.goto('/projects/p1?sprint=all')
   await expect(column(page, /^Waiting on vendor/).getByRole('heading', { name: 'Fix brakes' })).toBeVisible()
   await expect(column(page, /^Reconciled/).getByRole('heading', { name: 'Fix tires' })).toBeVisible()
-  await expect(column(page, /^Reconciled/).getByLabel('Status of Fix brakes')).toHaveCount(0)
+  await expect(column(page, /^Reconciled/).getByRole('heading', { name: 'Fix brakes' })).toHaveCount(0)
+  await expect(column(page, /^Waiting on vendor/).locator('.card-status')).toHaveText('Jira status: Reconciled')
 })
 
 test('stored custom statuses load only when the item’s project defines them', async ({ page }) => {

@@ -7,12 +7,9 @@ import {
   type SprintFilter,
 } from '../../domain/planning'
 import { SPRINT_STATE_LABELS, sortSprints } from '../../domain/sprint'
-import type { Project, Status, WorkItem } from '../../domain/types'
+import type { Project } from '../../domain/types'
 import {
   createWorkItem,
-  isDone,
-  statusLabel,
-  moveWorkItem,
   type WorkItemInput,
 } from '../../domain/workItem'
 import { useFocusReturn } from '../../lib/useFocusReturn'
@@ -28,8 +25,6 @@ export function WorkItemsSection({ project }: { project: Project }) {
   const { data, dispatch } = useAppData()
   const assignees = data.assignees ?? []
   const [creating, setCreating] = useState(false)
-  const [moveFeedback, setMoveFeedback] = useState<{ itemId: string; title: string; message: string } | null>(null)
-  const pendingFocus = useRef<string | null>(null)
   const filterRef = useRef<HTMLSelectElement>(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const { returnTo, focusTarget } = useFocusReturn()
@@ -51,7 +46,6 @@ export function WorkItemsSection({ project }: { project: Project }) {
   const visibleItems = items.filter((w) => matchesFilter(w, filter))
 
   function setFilter(next: SprintFilter) {
-    setMoveFeedback(null)
     const value = filterToParam(next)
     setSearchParams(
       (current) => {
@@ -74,21 +68,6 @@ export function WorkItemsSection({ project }: { project: Project }) {
     // New work remains unassigned; reveal it when the current sprint filter would hide it.
     if (!matchesFilter(workItem, filter)) setFilter({ kind: 'none' })
     close()
-  }
-
-  function handleMove(item: WorkItem, status: Status) {
-    const moved = moveWorkItem(item, status, now())
-    if (moved === item) return
-    // The card remounts in its new column; return focus to its status control there.
-    pendingFocus.current = item.id
-    if (activeSprintView) {
-      const done = isDone(status, project.customStatuses)
-        ? visibleItems.filter((candidate) => candidate.id !== item.id && isDone(candidate.status, project.customStatuses)).length + 1
-        : null
-      const progress = done === null ? '' : ` ${done} of ${visibleItems.length} items done.`
-      setMoveFeedback({ itemId: item.id, title: item.title, message: `Moved to ${statusLabel(status, project.customStatuses)}.${progress}` })
-    }
-    dispatch({ type: 'workItem/updated', workItem: moved })
   }
 
   const filterValue = filter.kind === 'sprint' ? filter.sprintId : filter.kind
@@ -146,9 +125,6 @@ export function WorkItemsSection({ project }: { project: Project }) {
           </button>
         )}
       </div>
-      <p aria-live="polite" aria-atomic="true" className="visually-hidden">
-        {activeSprintView && moveFeedback ? `${moveFeedback.title}. ${moveFeedback.message}` : null}
-      </p>
       <p id="sprint-filter-help" className="visually-hidden">
         Status tracks progress. Sprint groups planned work. No sprint means product backlog.
       </p>
@@ -160,11 +136,8 @@ export function WorkItemsSection({ project }: { project: Project }) {
           return `/projects/${encodeURIComponent(project.id)}/issues/${encodeURIComponent(item.id)}${params ? `?${params}` : ''}`
         }}
         activeSprintView={activeSprintView}
-        moveFeedback={activeSprintView ? moveFeedback ?? undefined : undefined}
         assignees={assignees}
         sprints={sprints}
-        pendingFocus={pendingFocus}
-        onMove={handleMove}
       />
     </section>
   )
