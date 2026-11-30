@@ -35,6 +35,44 @@ function columnFitsInBoard(status: string) {
   })()`
 }
 
+/** Shell width for the board page (no max-width) versus every other page (80rem). */
+function appShell() {
+  return `(() => {
+    const el = document.querySelector('main.app')
+    const box = el.getBoundingClientRect()
+    const style = getComputedStyle(el)
+    const root = parseFloat(getComputedStyle(document.documentElement).fontSize)
+    const board = el.querySelector('.board')?.getBoundingClientRect()
+    const padLeft = parseFloat(style.paddingLeft)
+    const padRight = parseFloat(style.paddingRight)
+    return {
+      x: box.x,
+      width: box.width,
+      maxWidth: style.maxWidth,
+      cap: 80 * root,
+      clientWidth: document.documentElement.clientWidth,
+      pageOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      boardLeft: board ? board.left : null,
+      boardWidth: board ? board.width : null,
+      contentLeft: box.left + padLeft,
+      contentWidth: box.width - padLeft - padRight,
+    }
+  })()`
+}
+
+type AppShell = {
+  x: number
+  width: number
+  maxWidth: string
+  cap: number
+  clientWidth: number
+  pageOverflow: boolean
+  boardLeft: number | null
+  boardWidth: number | null
+  contentLeft: number
+  contentWidth: number
+}
+
 test('during an active sprint, Board and Sprints open separately, with new sprints next to upcoming work', { tag: '@smoke' }, async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('A small project and bug tracker for a solo developer.')).toBeVisible()
@@ -518,6 +556,9 @@ test('a fitting board is not a tab stop, and a narrower one scrolls as the only 
   await page.getByRole('button', { name: 'Show all' }).click()
 
   const board = page.locator('.board')
+  const bounds = await board.boundingBox()
+  expect(bounds?.x).toBeCloseTo(24)
+  expect(bounds?.width).toBeCloseTo(1552)
   const jumps = page.getByRole('navigation', { name: 'Board columns' })
   await expect(jumps).toBeHidden()
   await expect(board).not.toHaveAttribute('tabindex')
@@ -545,6 +586,65 @@ test('a fitting board is not a tab stop, and a narrower one scrolls as the only 
   await expect(page.getByRole('region', { name: 'Board', exact: true })).toHaveCount(1)
 })
 
+test('the project board fills a wide viewport and other pages stay within 80rem', { tag: '@smoke' }, async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 900 })
+  await openDemo(page)
+  await expect(page.getByRole('region', { name: 'Board', exact: true })).toBeVisible()
+
+  const board = await page.evaluate(appShell()) as AppShell
+  expect(board.maxWidth).toBe('none')
+  expect(board.x).toBeCloseTo(0, 0)
+  expect(board.width).toBeCloseTo(board.clientWidth, 0)
+  expect(board.width).toBeGreaterThan(board.cap)
+  expect(board.boardLeft).toBeCloseTo(board.contentLeft, 0)
+  expect(board.boardWidth).toBeCloseTo(board.contentWidth, 0)
+  expect(board.pageOverflow).toBe(false)
+
+  const projectNav = page.getByRole('navigation', { name: 'Project', exact: true })
+  await projectNav.getByRole('link', { name: 'Sprints' }).click()
+  await expect(page).toHaveURL(/\/sprints$/)
+  await expect(page.getByRole('region', { name: 'Sprints', exact: true })).toBeVisible()
+  const sprints = await page.evaluate(appShell()) as AppShell
+  expect(sprints.maxWidth).toBe(`${sprints.cap}px`)
+  expect(sprints.width).toBeCloseTo(sprints.cap, 0)
+  expect(sprints.x).toBeCloseTo((sprints.clientWidth - sprints.cap) / 2, 0)
+  expect(sprints.pageOverflow).toBe(false)
+
+  await projectNav.getByRole('link', { name: 'Board' }).click()
+  await expect(page).not.toHaveURL(/\/sprints$/)
+  await expect(page.locator('.board')).toBeVisible()
+  const returned = await page.evaluate(appShell()) as AppShell
+  expect(returned.maxWidth).toBe('none')
+  expect(returned.width).toBeCloseTo(returned.clientWidth, 0)
+  expect(returned.boardWidth).toBeCloseTo(returned.contentWidth, 0)
+
+  await page.getByRole('link', { name: 'Accessibility pass', exact: true }).click()
+  await expect(page).toHaveURL(/\/issues\//)
+  await expect(page.getByRole('heading', { name: 'Accessibility pass', level: 2 })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Board', exact: true })).toHaveCount(0)
+  const issue = await page.evaluate(appShell()) as AppShell
+  expect(issue.maxWidth).toBe(`${issue.cap}px`)
+  expect(issue.width).toBeCloseTo(issue.cap, 0)
+  expect(issue.x).toBeCloseTo((issue.clientWidth - issue.cap) / 2, 0)
+
+  const mainNav = page.getByRole('navigation', { name: 'Main' })
+  await mainNav.getByRole('link', { name: 'Projects' }).click()
+  await expect(page.getByRole('heading', { name: 'Projects', level: 2 })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'SprintLab (demo)' })).toBeVisible()
+  const projects = await page.evaluate(appShell()) as AppShell
+  expect(projects.maxWidth).toBe(`${projects.cap}px`)
+  expect(projects.width).toBeCloseTo(projects.cap, 0)
+  expect(projects.x).toBeCloseTo((projects.clientWidth - projects.cap) / 2, 0)
+
+  await mainNav.getByRole('link', { name: 'Your data' }).click()
+  await expect(page).toHaveURL(/\/data$/)
+  await expect(page.getByRole('heading', { name: 'Your data', level: 2 })).toBeVisible()
+  const data = await page.evaluate(appShell()) as AppShell
+  expect(data.maxWidth).toBe(`${data.cap}px`)
+  expect(data.width).toBeCloseTo(data.cap, 0)
+  expect(data.x).toBeCloseTo((data.clientWidth - data.cap) / 2, 0)
+})
+
 test('an empty overflowing board keeps its jump list hidden', async ({ page }) => {
   const now = '2026-11-01T00:00:00.000Z'
   await page.addInitScript((stored) => {
@@ -562,7 +662,7 @@ test('an empty overflowing board keeps its jump list hidden', async ({ page }) =
     workItems: [],
     sprints: [],
   }))
-  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/projects/p1')
 
   await expect(page.getByText('No work items yet. New items start in Backlog.')).toBeVisible()
