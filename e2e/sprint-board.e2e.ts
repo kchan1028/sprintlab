@@ -518,6 +518,9 @@ test('a fitting board is not a tab stop, and a narrower one scrolls as the only 
   await page.getByRole('button', { name: 'Show all' }).click()
 
   const board = page.locator('.board')
+  const bounds = await board.boundingBox()
+  expect(bounds?.x).toBeCloseTo(24)
+  expect(bounds?.width).toBeCloseTo(1552)
   const jumps = page.getByRole('navigation', { name: 'Board columns' })
   await expect(jumps).toBeHidden()
   await expect(board).not.toHaveAttribute('tabindex')
@@ -562,7 +565,7 @@ test('an empty overflowing board keeps its jump list hidden', async ({ page }) =
     workItems: [],
     sprints: [],
   }))
-  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/projects/p1')
 
   await expect(page.getByText('No work items yet. New items start in Backlog.')).toBeVisible()
