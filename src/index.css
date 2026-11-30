@@ -383,23 +383,23 @@ fieldset.field legend {
 }
 
 .board {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: nowrap;
   gap: 0.75rem;
   align-items: start;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: inline proximity;
 }
 
-.board[data-custom-statuses='true'] { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
 .board-column h3 { overflow-wrap: anywhere; }
 .status-breakdown dt { overflow-wrap: anywhere; }
 
 @media (max-width: 75em) {
-  .board, .board[data-custom-statuses='true'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .board[data-has-items='true'] .board-column-empty { display: none; }
   .board[data-has-items='false'] .board-column:not(:first-child) { display: none; }
-}
-@media (max-width: 43.75em) {
-  .board, .board[data-custom-statuses='true'] { grid-template-columns: 1fr; }
 }
 
 .board-jump-links { display: none; }
@@ -416,9 +416,11 @@ fieldset.field legend {
 }
 
 .board-column {
+  flex: 1 0 13rem;
   padding: 0;
-  min-width: 0;
+  min-width: 13rem;
   scroll-margin-top: var(--space-4);
+  scroll-snap-align: start;
 }
 
 .board-column:not(.board-column-empty) {

@@ -1,3 +1,4 @@
+import type { FocusEvent } from 'react'
 import { Link } from 'react-router'
 import type { Assignee, CustomStatus, Sprint, WorkItem } from '../../domain/types'
 import { PRIORITY_LABELS, projectStatuses, TYPE_LABELS } from '../../domain/workItem'
@@ -14,6 +15,12 @@ interface BoardProps {
 
 function criteriaLabel(count: number) {
   return count === 1 ? '1 acceptance criterion' : `${count} acceptance criteria`
+}
+
+function revealFocusedColumn(event: FocusEvent<HTMLElement>) {
+  const column = event.target.closest('.board-column')
+  if (!(column instanceof HTMLElement)) return
+  column.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' } as ScrollIntoViewOptions)
 }
 
 export function Board({
@@ -35,7 +42,7 @@ export function Board({
         </a>
       ))}
     </nav>
-    <div className="board" data-custom-statuses={Boolean(customStatuses?.length)} data-has-items={items.length > 0}>
+    <div className="board" data-custom-statuses={Boolean(customStatuses?.length)} data-has-items={items.length > 0} onFocus={revealFocusedColumn}>
       {columns.map(({ id: status, name, category }) => {
         const columnItems = items.filter((item) => item.status === status)
         const headingId = `column-${status}`
