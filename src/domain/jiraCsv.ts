@@ -8,6 +8,8 @@ export interface JiraIssue {
   /** Present when the CSV has Comment columns, including an empty list when every cell is blank. */
   comments?: string[]
   status?: Status
+  /** The CSV's status when neither its name nor its Status Category is known, so it became Backlog. */
+  unmappedStatus?: string
   assignee?: string | null
 }
 
@@ -26,11 +28,30 @@ const priorities = new Map<string, Priority>([
   ['highest', 'critical'], ['critical', 'critical'], ['blocker', 'critical'],
 ])
 
+/** Common Jira status names (default workflows and widely used custom ones), compared lowercase. */
 const statuses = new Map<string, Status>([
-  ['ready', 'ready'], ['selected for development', 'ready'],
-  ['in progress', 'in_progress'], ['in review', 'review'], ['review', 'review'],
-  ['done', 'done'], ['resolved', 'done'], ['closed', 'done'],
+  ...(['to do', 'todo', 'open', 'new', 'backlog', 'reopened', 'on hold'] as const).map((name) => [name, 'backlog'] as const),
+  ...(['ready', 'selected for development', 'ready for development', 'ready for dev', 'approved'] as const).map((name) => [name, 'ready'] as const),
+  ...(['in progress', 'in development', 'in dev', 'doing', 'blocked'] as const).map((name) => [name, 'in_progress'] as const),
+  ...(['in review', 'review', 'code review', 'in code review', 'under review', 'peer review', 'qa', 'in qa', 'ready for qa', 'testing', 'in testing', 'ready for review'] as const).map((name) => [name, 'review'] as const),
+  ...(['done', 'resolved', 'closed', 'complete', 'completed', 'released', 'deployed', "won't do", 'won’t do', 'cancelled', 'canceled'] as const).map((name) => [name, 'done'] as const),
 ])
+
+/** Jira puts every status, custom ones included, in one of three categories, exported as "Status Category". */
+const statusCategories = new Map<string, Status>([
+  ['to do', 'backlog'],
+  ['in progress', 'in_progress'],
+  ['done', 'done'],
+])
+
+/** SprintLab status for a Jira status name, falling back to its Status Category, else Backlog. */
+export function jiraStatus(name: string, category = ''): { status: Status; known: boolean } {
+  const byName = statuses.get(name.trim().toLowerCase())
+  if (byName) return { status: byName, known: true }
+  const byCategory = statusCategories.get(category.trim().toLowerCase())
+  if (byCategory) return { status: byCategory, known: true }
+  return { status: 'backlog', known: !name.trim() }
+}
 
 /** Jira writes each comment as `created;author;body`. The body may contain semicolons. */
 const jiraCommentTime = /^\d{1,4}[/.-][A-Za-z0-9]{1,9}[/.-]\d{1,4}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?(?: ?[AP]M)?)?$/i
@@ -84,6 +105,7 @@ export function checkJiraCsv(text: string): JiraCheck {
   const issueType = columns.indexOf('issue type')
   const priority = columns.indexOf('priority')
   const status = columns.indexOf('status')
+  const statusCategory = columns.indexOf('status category')
   const assignee = columns.indexOf('assignee')
   const seen = new Set<string>()
   const issues: JiraIssue[] = []
@@ -117,13 +139,15 @@ export function checkJiraCsv(text: string): JiraCheck {
     if (priority >= 0) input.priority = priorities.get(row[priority].trim().toLowerCase()) ?? 'medium'
     const error = validateWorkItem({ ...emptyWorkItemInput(), ...input }).title
     if (error) return { ok: false, message: `Check the summary for ${issueKey}. ${error}` }
+    const mapped = status < 0 ? undefined : jiraStatus(row[status], statusCategory < 0 ? '' : row[statusCategory])
     issues.push({
       key: normalizedKey,
       ...(shortenTitle && description < 0 ? { fullSummary } : {}),
       ...(commentText !== undefined && { comments: commentText }),
       ...(assignee >= 0 && { assignee: row[assignee].trim() || null }),
       input,
-      status: status < 0 ? undefined : statuses.get(row[status].trim().toLowerCase()) ?? 'backlog',
+      status: mapped?.status,
+      ...(mapped && !mapped.known && { unmappedStatus: row[status].trim() }),
     })
   }
   return { ok: true, issues }

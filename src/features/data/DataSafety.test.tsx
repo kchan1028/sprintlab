@@ -232,6 +232,28 @@ describe('Jira CSV import', () => {
     expect(stored()).toEqual(current)
   })
 
+  it('imports each Jira status to the matching column and names any it could not place', async () => {
+    const user = userEvent.setup()
+    renderApp('/data')
+    await user.upload(
+      screen.getByLabelText('Jira CSV file (.csv)'),
+      new File([
+        'Summary,Issue key,Status,Status Category\n' +
+        'Review it,BIKE-61,Code Review,In Progress\n' +
+        'Custom flow,BIKE-62,Waiting on vendor,In Progress\n' +
+        'Fresh,BIKE-63,To Do,To Do\n' +
+        'Odd one,BIKE-64,Mystery,\n',
+      ], 'statuses.csv', { type: 'text/csv' }),
+    )
+    expect(await screen.findByText(/doesn’t recognise the Jira status “Mystery”, so those issues will be imported to Backlog/)).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Destination project'), 'p2')
+    await user.click(screen.getByRole('button', { name: 'Import Jira issues' }))
+    const imported = Object.fromEntries(
+      (stored() as typeof current).workItems.filter((item) => item.projectId === 'p2').map((item) => [item.title, item.status]),
+    )
+    expect(imported).toMatchObject({ 'Review it': 'review', 'Custom flow': 'in_progress', Fresh: 'backlog', 'Odd one': 'backlog' })
+  })
+
   it('previews and appends items only to the selected project after confirmation', async () => {
     const user = userEvent.setup()
     renderApp('/data')

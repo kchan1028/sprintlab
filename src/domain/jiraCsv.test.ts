@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkJiraCsv, jiraImportDescription } from './jiraCsv'
+import { checkJiraCsv, jiraImportDescription, jiraStatus } from './jiraCsv'
 import { WORK_ITEM_TITLE_MAX } from './workItem'
 
 describe('Jira issue exports', () => {
@@ -29,9 +29,43 @@ describe('Jira issue exports', () => {
             priority: 'medium', type: 'story',
           },
           status: 'backlog',
+          unmappedStatus: 'Custom',
         },
       ],
     })
+  })
+
+  it.each([
+    ['To Do', 'backlog'], ['Reopened', 'backlog'],
+    ['Selected for Development', 'ready'],
+    ['In Progress', 'in_progress'], ['Blocked', 'in_progress'],
+    ['Code Review', 'review'], ['QA', 'review'], ['In Testing', 'review'],
+    ['Done', 'done'], ['Closed', 'done'], ["Won't Do", 'done'],
+  ] as const)('maps the Jira status %j to %s', (name, status) => {
+    expect(jiraStatus(name)).toEqual({ status, known: true })
+  })
+
+  it('falls back to the Status Category for custom statuses, then to Backlog', () => {
+    expect(jiraStatus('Waiting on vendor', 'In Progress')).toEqual({ status: 'in_progress', known: true })
+    expect(jiraStatus('Shipped to prod', 'Done')).toEqual({ status: 'done', known: true })
+    expect(jiraStatus('Triage', 'To Do')).toEqual({ status: 'backlog', known: true })
+    expect(jiraStatus('Triage')).toEqual({ status: 'backlog', known: false })
+    expect(jiraStatus('  ')).toEqual({ status: 'backlog', known: true })
+  })
+
+  it('reads the Status Category column and flags statuses it could not place', () => {
+    const result = checkJiraCsv(
+      'Summary,Issue key,Status,Status Category\n' +
+      'A,BIKE-1,Waiting on vendor,In Progress\n' +
+      'B,BIKE-2,Code Review,In Progress\n' +
+      'C,BIKE-3,Mystery,\n',
+    )
+    if (!result.ok) throw new Error(result.message)
+    expect(result.issues.map(({ key, status, unmappedStatus }) => ({ key, status, unmappedStatus }))).toEqual([
+      { key: 'BIKE-1', status: 'in_progress', unmappedStatus: undefined },
+      { key: 'BIKE-2', status: 'review', unmappedStatus: undefined },
+      { key: 'BIKE-3', status: 'backlog', unmappedStatus: 'Mystery' },
+    ])
   })
 
   it('keeps every Jira comment, including bodies that contain semicolons', () => {

@@ -27,6 +27,7 @@ export function JiraImportSection({ announce, confirmation }: {
   const project = data.projects.find((candidate) => candidate.id === projectId)
 
   const plan = preview && project ? planJiraImport(preview.issues, data.workItems, project.id, data.sprints) : null
+  const unmapped = preview ? unmappedStatuses(preview.issues) : []
 
   async function readFile(event: ChangeEvent<HTMLInputElement>) {
     const read = ++latestRead.current
@@ -129,6 +130,13 @@ export function JiraImportSection({ announce, confirmation }: {
               {data.projects.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select>
           </div>
+          {unmapped.length > 0 && (
+            <p className="field-hint">
+              SprintLab doesn’t recognise the Jira {unmapped.length === 1 ? 'status' : 'statuses'}{' '}
+              {unmapped.map((name) => `“${name}”`).join(', ')}, so those issues will be imported to Backlog.
+              Export with “All fields” so the Status Category column is included and they land in the right column.
+            </p>
+          )}
           {plan && (
             <div aria-live="polite">
               {plan.ambiguousKeys.length > 0 ? (
@@ -155,6 +163,11 @@ export function JiraImportSection({ announce, confirmation }: {
       )}
     </section>
   )
+}
+
+/** Distinct Jira statuses that had no SprintLab match, in file order. */
+function unmappedStatuses(issues: JiraIssue[]): string[] {
+  return [...new Set(issues.flatMap((issue) => (issue.unmappedStatus ? [issue.unmappedStatus] : [])))]
 }
 
 function issueCount(count: number): string {
