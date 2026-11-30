@@ -1,4 +1,4 @@
-import type { FocusEvent } from 'react'
+import { useEffect, useRef, useState, type FocusEvent } from 'react'
 import { Link } from 'react-router'
 import type { Assignee, CustomStatus, Sprint, WorkItem } from '../../domain/types'
 import { PRIORITY_LABELS, projectStatuses, TYPE_LABELS } from '../../domain/workItem'
@@ -40,22 +40,46 @@ export function Board({
 }: BoardProps) {
   const columns = projectStatuses(customStatuses)
   const assigneeNames = new Map(assignees.map((person) => [person.id, person.name]))
+  const boardRef = useRef<HTMLDivElement>(null)
+  const [overflows, setOverflows] = useState(false)
+  useEffect(() => {
+    const board = boardRef.current
+    if (!board) return
+    const update = () => {
+      const next = board.scrollWidth > board.clientWidth + 1
+      setOverflows((current) => (current === next ? current : next))
+    }
+    update()
+    if (typeof ResizeObserver !== 'function') return
+    const observer = new ResizeObserver(update)
+    observer.observe(board)
+    return () => observer.disconnect()
+  }, [items, customStatuses])
   return (
     <>
-    <nav aria-label="Board columns" className="board-jump-links" data-active-sprint={activeSprintView} hidden={items.length === 0}>
+    <nav aria-label="Board columns" className="board-jump-links" data-active-sprint={activeSprintView} data-overflows={overflows} hidden={items.length === 0}>
       {columns.map(({ id: status, name }) => (
         <a key={status} data-empty={items.every((item) => item.status !== status)} href={`#column-${status}`}>
           {name} <span>({items.filter((item) => item.status === status).length})</span>
         </a>
       ))}
     </nav>
-    <div className="board" data-custom-statuses={Boolean(customStatuses?.length)} data-has-items={items.length > 0} onFocus={revealFocusedColumn}>
+    <div
+      ref={boardRef}
+      className="board"
+      data-custom-statuses={Boolean(customStatuses?.length)}
+      data-has-items={items.length > 0}
+      onFocus={revealFocusedColumn}
+      tabIndex={overflows ? 0 : undefined}
+      role={overflows ? 'region' : undefined}
+      aria-label={overflows ? 'Board' : undefined}
+    >
       {columns.map(({ id: status, name, category }) => {
         const columnItems = items.filter((item) => item.status === status)
         const headingId = `column-${status}`
         return (
           <section key={status} className={`board-column${columnItems.length === 0 ? ' board-column-empty' : ''}`} data-status={status} data-category={category} aria-labelledby={headingId}>
-            <h3 id={headingId}>
+            <h3 id={headingId} tabIndex={-1}>
               <span className="column-label"><span className="status-dot" aria-hidden="true" />{name}</span>{' '}<span className="column-count">({columnItems.length})</span>
             </h3>
             {columnItems.length === 0 ? (

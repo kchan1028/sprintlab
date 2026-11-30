@@ -201,6 +201,26 @@ test('@smoke a Jira import adds a column for each unmatched status and reuses it
   await expect(column(page, /^Waiting on vendor/)).toBeVisible()
   expect(await page.evaluate('document.documentElement.scrollWidth > window.innerWidth')).toBe(false)
 
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await expect(page.locator('.board')).toHaveAttribute('tabindex', '0')
+  const wide = await page.evaluate(`(() => {
+    const board = document.querySelector('.board')
+    const columns = [...board.querySelectorAll('.board-column')].filter((el) => getComputedStyle(el).display !== 'none')
+    const tops = new Set(columns.map((el) => Math.round(el.getBoundingClientRect().top)))
+    return {
+      oneRow: tops.size === 1,
+      scrolls: board.scrollWidth > board.clientWidth,
+      pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
+      tabIndex: board.tabIndex,
+    }
+  })()`)
+  expect(wide).toEqual({ oneRow: true, scrolls: true, pageOverflow: false, tabIndex: 0 })
+  const wideJumps = page.getByRole('navigation', { name: 'Board columns' })
+  await expect(wideJumps).toBeVisible()
+  await expect(wideJumps.getByRole('link', { name: 'Ready (0)' })).toBeVisible()
+  await wideJumps.getByRole('link', { name: 'Ready (0)' }).click()
+  await expect(page.locator('#column-ready')).toBeInViewport()
+
   await page.reload()
   await expect(column(page, /^Waiting on vendor/).getByRole('heading', { name: 'Custom flow' })).toBeVisible()
 

@@ -494,10 +494,11 @@ test('focusing a card does not throw when its column has no scrollIntoView', asy
   })()`) as { error: string; before: number; after: number; focused: boolean }
   expect(focused.error).toBe('')
   expect(focused.focused).toBe(true)
-  // The handler returns when scrollIntoView is missing, so the row is not required to move.
-  // The position is still read: it starts at 0 and stays a real scroll offset.
+  // The row moves by the board's own scroll offset. The missing column method is not used.
   expect(focused.before).toBe(0)
-  expect(focused.after).toBeGreaterThanOrEqual(0)
+  expect(focused.after).toBeGreaterThan(0)
   expect(errors).toEqual([])
+  expect(await page.evaluate(columnFitsInBoard('done'))).toBe(true)
+  expect(await page.evaluate('window.scrollY')).toBe(0)
   expect(await page.evaluate(boardRow())).toMatchObject({ oneRow: true, scrolls: true, pageOverflow: false, visible: 3 })
 })
