@@ -47,7 +47,11 @@ const jiraCriterionMarker = /^(?:[*#]+|[-+•]|\d{1,3}[.)])\s+(?:(?:\[[ xX]\])\s
 
 /** One criterion per line. Jira list markers (`*`, `#`, nested runs) and checklist boxes are labels, not part of the criterion. */
 function jiraAcceptanceCriteria(cells: readonly string[]): string[] {
-  const lines = cells.join('\n').split(/\r\n|\n|\r/).map((line) => line.trim()).filter(Boolean)
+  return cells.flatMap(criteriaInCell)
+}
+
+function criteriaInCell(cell: string): string[] {
+  const lines = cell.split(/\r\n|\n|\r/).map((line) => line.trim()).filter(Boolean)
   const parsed = lines.map((line) => {
     const match = jiraCriterionMarker.exec(line)
     const text = (match ? match[1] : line).trim()

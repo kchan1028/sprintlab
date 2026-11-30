@@ -100,6 +100,11 @@ describe('Jira issue exports', () => {
     const absent = checkJiraCsv('Summary,Issue key\nFix brakes,BIKE-1\n')
     if (!absent.ok) return
     expect(absent.issues[0].acceptanceCriteria).toBeUndefined()
+    const separate = checkJiraCsv(
+      'Summary,Issue key,Custom field (Acceptance Criteria),Custom field (Acceptance Criteria)\n' +
+      'Fix brakes,BIKE-1,* Stops safely,Keeps the notes\n',
+    )
+    expect(separate).toMatchObject({ ok: true, issues: [{ acceptanceCriteria: ['Stops safely', 'Keeps the notes'] }] })
   })
 
   it('keeps comments off the description when the export has no Description column', () => {
