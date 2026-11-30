@@ -223,9 +223,11 @@ export function WorkItemsSection({ project }: { project: Project }) {
       <p id="sprint-filter-help" className="visually-hidden">
         Status tracks progress. Sprint groups planned work. No sprint means product backlog.
       </p>
-      <p role="status" className={exportStatus ? 'field-hint' : 'visually-hidden'}>
-        {exportStatus}
-      </p>
+      {exportStatus && (
+        <p role="status" className="field-hint">
+          {exportStatus}
+        </p>
+      )}
       {exportError && (
         <p role="alert" className="field-error">
           {exportError}
