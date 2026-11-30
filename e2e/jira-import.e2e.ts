@@ -178,7 +178,7 @@ test('@smoke reimport updates the matching item and keeps its sprint and accepta
   await expect(page.getByRole('heading', { name: '2 issues ready to import from issues.csv' })).toBeVisible()
   await page.getByLabel('Destination project').selectOption({ label: 'Bike calculator' })
   await expect(page.getByText('1 to add and 1 to update.')).toBeVisible()
-  await expect(page.getByText('Matching issues overwrite the fields included in the CSV. Sprint assignments and acceptance criteria are kept.')).toBeVisible()
+  await expect(page.getByText('Acceptance criteria are replaced when that column is present, and kept when it is absent. Sprint assignments are kept.')).toBeVisible()
   await page.getByRole('button', { name: 'Import Jira issues' }).click()
   await expect(page.getByRole('status')).toHaveText('Imported issues.csv into Bike calculator. Added 1 and updated 1.')
 
@@ -273,7 +273,7 @@ test('@smoke reimport keeps status on a completed sprint and still moves an acti
   await page.getByLabel('Destination project').selectOption({ label: 'Bike calculator' })
   await expect(page.getByText('0 to add and 2 to update.')).toBeVisible()
   await expect(page.getByText(
-    'Matching issues overwrite the fields included in the CSV. Sprint assignments and acceptance criteria are kept. Items in completed sprints keep their current status.',
+    'Matching issues overwrite the fields included in the CSV. Acceptance criteria are replaced when that column is present, and kept when it is absent. Sprint assignments are kept. Items in completed sprints keep their current status.',
   )).toBeVisible()
   await page.getByRole('button', { name: 'Import Jira issues' }).click()
   await expect(page.getByRole('status')).toHaveText('Imported issues.csv into Bike calculator. Added 0 and updated 2.')

@@ -7,6 +7,11 @@ export interface JiraIssue {
   fullSummary?: string
   /** Present when the CSV has Comment columns, including an empty list when every cell is blank. */
   comments?: string[]
+  /**
+   * Present when the CSV has an Acceptance Criteria column, including an empty list when the cell is blank.
+   * Absent when that column is missing, so a reimport leaves criteria written in SprintLab alone.
+   */
+  acceptanceCriteria?: string[]
   status?: Status
   assignee?: string | null
 }
@@ -34,6 +39,28 @@ const statuses = new Map<string, Status>([
 
 /** Jira writes each comment as `created;author;body`. The body may contain semicolons. */
 const jiraCommentTime = /^\d{1,4}[/.-][A-Za-z0-9]{1,9}[/.-]\d{1,4}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?(?: ?[AP]M)?)?$/i
+
+/** `Acceptance Criteria` or Jira’s `Custom field (Acceptance Criteria)`, with an optional field id. */
+const jiraCriteriaColumn = /^acceptance criteria$|^custom field \(acceptance criteria\)(?:\s*\[[^\]]+\])?$/
+
+const jiraCriterionMarker = /^(?:[*#]+|[-+•]|\d{1,3}[.)])\s+(?:(?:\[[ xX]\])\s+)?(.*)$/
+
+/** One criterion per line. Jira list markers (`*`, `#`, nested runs) and checklist boxes are labels, not part of the criterion. */
+function jiraAcceptanceCriteria(cells: readonly string[]): string[] {
+  const lines = cells.join('\n').split(/\r\n|\n|\r/).map((line) => line.trim()).filter(Boolean)
+  const parsed = lines.map((line) => {
+    const match = jiraCriterionMarker.exec(line)
+    const text = (match ? match[1] : line).trim()
+    return { item: match !== null, text }
+  }).filter((line) => line.text.length > 0)
+  if (!parsed.some((line) => line.item)) return parsed.map((line) => line.text)
+  const criteria: string[] = []
+  for (const line of parsed) {
+    if (line.item || criteria.length === 0) criteria.push(line.text)
+    else criteria[criteria.length - 1] += ` ${line.text}`
+  }
+  return criteria
+}
 
 function formatJiraComment(raw: string): string {
   const text = raw.trim()
@@ -81,6 +108,7 @@ export function checkJiraCsv(text: string): JiraCheck {
 
   const description = columns.indexOf('description')
   const comments = columns.flatMap((name, index) => name === 'comment' ? [index] : [])
+  const criteria = columns.flatMap((name, index) => jiraCriteriaColumn.test(name) ? [index] : [])
   const issueType = columns.indexOf('issue type')
   const priority = columns.indexOf('priority')
   const status = columns.indexOf('status')
@@ -107,6 +135,9 @@ export function checkJiraCsv(text: string): JiraCheck {
     const commentText = comments.length
       ? comments.map((column) => formatJiraComment(row[column] ?? '')).filter(Boolean)
       : undefined
+    const criteriaText = criteria.length
+      ? jiraAcceptanceCriteria(criteria.map((column) => row[column] ?? ''))
+      : undefined
     if (description >= 0) {
       input.description = [
         'Jira issue ' + issueKey,
@@ -121,6 +152,7 @@ export function checkJiraCsv(text: string): JiraCheck {
       key: normalizedKey,
       ...(shortenTitle && description < 0 ? { fullSummary } : {}),
       ...(commentText !== undefined && { comments: commentText }),
+      ...(criteriaText !== undefined && { acceptanceCriteria: criteriaText }),
       ...(assignee >= 0 && { assignee: row[assignee].trim() || null }),
       input,
       status: status < 0 ? undefined : statuses.get(row[status].trim().toLowerCase()) ?? 'backlog',

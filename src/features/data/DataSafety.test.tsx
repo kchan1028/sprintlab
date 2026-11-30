@@ -368,6 +368,46 @@ describe('Jira CSV import', () => {
     expect(stored().workItems[0].description).toBe(notes)
   })
 
+  it('stores Jira acceptance criteria on the work item and keeps them when the column is absent', async () => {
+    const user = userEvent.setup()
+    const seeded = {
+      ...current.workItems[0],
+      description: 'Keep my notes',
+      acceptanceCriteria: ['Hand written'],
+      jiraIssueKey: 'BIKE-53',
+    }
+    saveData({ ...current, workItems: [seeded, ...current.workItems.slice(1)] })
+    renderApp('/data')
+    const upload = (csv: string) => user.upload(
+      screen.getByLabelText('Jira CSV file (.csv)'),
+      new File([csv], 'issues.csv', { type: 'text/csv' }),
+    )
+    const confirm = async () => {
+      expect(await screen.findByText(/0 to add and 1 to update/)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Import Jira issues' }))
+    }
+
+    await upload(
+      'Summary,Issue key,Description,Custom field (Acceptance Criteria)\n' +
+      'Fix brakes,BIKE-53,New text,"* Stops safely\n* Keeps the notes"\n',
+    )
+    await user.selectOptions(await screen.findByLabelText('Destination project'), 'p1')
+    await confirm()
+    expect(stored().workItems[0]).toMatchObject({
+      description: 'Jira issue BIKE-53\n\nNew text',
+      acceptanceCriteria: ['Stops safely', 'Keeps the notes'],
+    })
+    expect(stored().workItems[0].description).not.toContain('Stops safely')
+
+    await upload('Summary,Issue key\nFix brakes,BIKE-53\n')
+    await confirm()
+    expect(stored().workItems[0].acceptanceCriteria).toEqual(['Stops safely', 'Keeps the notes'])
+
+    await upload('Summary,Issue key,Acceptance Criteria\nFix brakes,BIKE-53,\n')
+    await confirm()
+    expect(stored().workItems[0].acceptanceCriteria).toEqual([])
+  })
+
   it('blocks an import when the destination has duplicate matches for a Jira key', async () => {
     const user = userEvent.setup()
     const duplicates = {

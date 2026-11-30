@@ -70,6 +70,38 @@ describe('Jira issue exports', () => {
     })
   })
 
+  it('reads acceptance criteria without putting them in the description', () => {
+    const result = checkJiraCsv(
+      'Summary,Issue key,Description,Custom field (Acceptance Criteria),Custom field (Acceptance Criteria)\n' +
+      'Fix brakes,BIKE-1,Pad worn,,"* Stops safely\n  in traffic\n- [x] Keeps the notes"\n' +
+      'Check tires,BIKE-2,Notes,,\n' +
+      'Plain,BIKE-3,,"Given a rider, they can save",\n' +
+      'Lines,BIKE-4,,"First line\nSecond line",\n' +
+      'Numbered,BIKE-5,,"# Stops in the wet\n## On both wheels\n* Pads replaced",\n',
+    )
+    expect(result).toMatchObject({
+      ok: true,
+      issues: [
+        {
+          key: 'BIKE-1',
+          acceptanceCriteria: ['Stops safely in traffic', 'Keeps the notes'],
+          input: { description: 'Jira issue BIKE-1\n\nPad worn' },
+        },
+        { key: 'BIKE-2', acceptanceCriteria: [], input: { description: 'Jira issue BIKE-2\n\nNotes' } },
+        { key: 'BIKE-3', acceptanceCriteria: ['Given a rider, they can save'] },
+        { key: 'BIKE-4', acceptanceCriteria: ['First line', 'Second line'] },
+        { key: 'BIKE-5', acceptanceCriteria: ['Stops in the wet', 'On both wheels', 'Pads replaced'] },
+      ],
+    })
+    if (!result.ok) return
+    expect(result.issues[0].input.description).not.toContain('Stops safely')
+    const withId = checkJiraCsv('Summary,Issue key,Custom field (Acceptance Criteria) [customfield_10034]\nFix brakes,BIKE-1,Stops safely\n')
+    expect(withId).toMatchObject({ ok: true, issues: [{ acceptanceCriteria: ['Stops safely'] }] })
+    const absent = checkJiraCsv('Summary,Issue key\nFix brakes,BIKE-1\n')
+    if (!absent.ok) return
+    expect(absent.issues[0].acceptanceCriteria).toBeUndefined()
+  })
+
   it('keeps comments off the description when the export has no Description column', () => {
     const entry = '01/Jan/24 9:00 AM\nLooks good'
     const sameTime = '01/Jan/24 9:00 AM — Sam\nSecond comment'
