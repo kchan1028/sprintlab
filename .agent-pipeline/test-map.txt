@@ -41,6 +41,7 @@ src/index.css=e2e/sprint-board.e2e.ts
 src/index.css=e2e/visual-system.e2e.ts
 src/index.css=e2e/workspace.e2e.ts
 src/lib/download.ts=e2e/story-export.e2e.ts
+src/lib/storyPdf.ts=e2e/story-export.e2e.ts
 src/repository/**=e2e/main-flow.e2e.ts
 src/repository/validate.ts=e2e/assignees.e2e.ts
 src/repository/validate.ts=e2e/jira-comments.e2e.ts
