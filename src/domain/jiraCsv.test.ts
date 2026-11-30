@@ -45,6 +45,14 @@ describe('Jira issue exports', () => {
     expect(jiraStatus(name)).toEqual({ status, known: true })
   })
 
+  it('lets the Status Category win when a known name disagrees with it, and refine it when they agree', () => {
+    expect(jiraStatus('Approved', 'Done')).toEqual({ status: 'done', known: true })
+    expect(jiraStatus('On Hold', 'In Progress')).toEqual({ status: 'in_progress', known: true })
+    expect(jiraStatus('Code Review', 'In Progress')).toEqual({ status: 'review', known: true })
+    expect(jiraStatus('Selected for Development', 'To Do')).toEqual({ status: 'ready', known: true })
+    expect(jiraStatus('Done', 'Done')).toEqual({ status: 'done', known: true })
+  })
+
   it('falls back to the Status Category for custom statuses, then to Backlog', () => {
     expect(jiraStatus('Waiting on vendor', 'In Progress')).toEqual({ status: 'in_progress', known: true })
     expect(jiraStatus('Shipped to prod', 'Done')).toEqual({ status: 'done', known: true })

@@ -44,12 +44,25 @@ const statusCategories = new Map<string, Status>([
   ['done', 'done'],
 ])
 
-/** SprintLab status for a Jira status name, falling back to its Status Category, else Backlog. */
+/** SprintLab columns that refine each category, e.g. Review is a kind of In Progress. */
+const columnsInCategory: Record<Status, Status> = {
+  backlog: 'backlog',
+  ready: 'backlog',
+  in_progress: 'in_progress',
+  review: 'in_progress',
+  done: 'done',
+}
+
+/**
+ * SprintLab status for a Jira status. The Status Category is the workflow's own answer, so it wins;
+ * a known name only refines it within the same category (Code Review within In Progress). Without
+ * a category the name decides, and an unknown name with no category becomes Backlog, flagged.
+ */
 export function jiraStatus(name: string, category = ''): { status: Status; known: boolean } {
   const byName = statuses.get(name.trim().toLowerCase())
-  if (byName) return { status: byName, known: true }
   const byCategory = statusCategories.get(category.trim().toLowerCase())
-  if (byCategory) return { status: byCategory, known: true }
+  if (byCategory) return { status: byName && columnsInCategory[byName] === byCategory ? byName : byCategory, known: true }
+  if (byName) return { status: byName, known: true }
   return { status: 'backlog', known: !name.trim() }
 }
 
