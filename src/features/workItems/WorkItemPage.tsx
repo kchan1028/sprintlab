@@ -7,6 +7,10 @@ import { useFocusReturn } from '../../lib/useFocusReturn'
 import { useAppData } from '../../state/useAppData'
 import { WorkItemForm } from './WorkItemForm'
 
+function currentTimestamp(): string {
+  return new Date().toISOString()
+}
+
 export function WorkItemPage() {
   const { projectId, itemId } = useParams()
   const { search } = useLocation()
@@ -62,7 +66,7 @@ export function WorkItemPage() {
           <label htmlFor="issue-page-status">Status</label>
           <select id="issue-page-status" disabled={editing} value={item.status} onChange={(event) => {
             const status = event.target.value as Status
-            dispatch({ type: 'workItem/updated', workItem: moveWorkItem(item, status, new Date().toISOString()) })
+            dispatch({ type: 'workItem/updated', workItem: moveWorkItem(item, status, currentTimestamp()) })
             setAnnouncement(`Moved to ${statusLabel(status, project.customStatuses)}.`)
           }}>
             {projectStatuses(project.customStatuses).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
