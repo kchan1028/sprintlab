@@ -453,29 +453,22 @@ test('focusing a card scrolls its column into the board', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openDemo(page)
   await expect(page.locator('.board-column[data-status="done"]')).toBeVisible()
+  await page.evaluate(`(() => { document.querySelector('.board').scrollLeft = 0; window.scrollTo(0, 0) })()`)
   expect(await page.evaluate(columnFitsInBoard('done'))).toBe(false)
 
-  await page.evaluate(`(() => {
-    const calls = []
-    window.__columnScrolls = calls
-    const original = HTMLElement.prototype.scrollIntoView
-    HTMLElement.prototype.scrollIntoView = function (options) {
-      if (this.classList.contains('board-column')) {
-        calls.push({ status: this.getAttribute('data-status'), options: options && typeof options === 'object' ? { ...options } : options })
-      }
-      return original.call(this, options)
-    }
-  })()`)
+  const visible = page.locator('.board-column .card-link').first()
+  await visible.focus()
+  await expect(visible).toBeFocused()
+  const stayed = await page.evaluate(`(() => ({ scrollLeft: document.querySelector('.board').scrollLeft, scrollY: window.scrollY }))()`) as { scrollLeft: number; scrollY: number }
+  expect(stayed).toEqual({ scrollLeft: 0, scrollY: 0 })
 
-  await page.getByLabel('Show').focus()
   const link = page.locator('.board-column[data-status="done"] .card-link')
   await link.focus()
   await expect(link).toBeFocused()
+  const moved = await page.evaluate(`(() => ({ scrollLeft: document.querySelector('.board').scrollLeft, scrollY: window.scrollY }))()`) as { scrollLeft: number; scrollY: number }
+  expect(moved.scrollLeft).toBeGreaterThan(0)
+  expect(moved.scrollY).toBe(0)
   expect(await page.evaluate(columnFitsInBoard('done'))).toBe(true)
-  expect(await page.evaluate('window.__columnScrolls')).toContainEqual({
-    status: 'done',
-    options: { block: 'nearest', inline: 'nearest', container: 'nearest' },
-  })
 })
 
 test('focusing a card does not throw when its column has no scrollIntoView', async ({ page }) => {

@@ -19,8 +19,15 @@ function criteriaLabel(count: number) {
 
 function revealFocusedColumn(event: FocusEvent<HTMLElement>) {
   const column = event.target.closest('.board-column')
-  if (!(column instanceof HTMLElement) || typeof column.scrollIntoView !== 'function') return
-  column.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' } as ScrollIntoViewOptions)
+  if (!(column instanceof HTMLElement)) return
+  const board = column.closest('.board')
+  if (!(board instanceof HTMLElement)) return
+  const boardRect = board.getBoundingClientRect()
+  const columnRect = column.getBoundingClientRect()
+  const leftOverflow = boardRect.left - columnRect.left
+  const rightOverflow = columnRect.right - boardRect.right
+  if (leftOverflow > 1) board.scrollLeft -= leftOverflow
+  else if (rightOverflow > 1) board.scrollLeft += rightOverflow
 }
 
 export function Board({
