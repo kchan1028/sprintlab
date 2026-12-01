@@ -362,6 +362,83 @@ describe('Jira CSV import', () => {
     expect(jiraSection.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it('deletes every work item in the project and imports the file as new items', async () => {
+    const user = userEvent.setup()
+    const assigned = { ...current.workItems[0], sprintId: 's1', assigneeId: 'a1', jiraIssueKey: 'BIKE-53' }
+    saveData({
+      ...current,
+      assignees: [{ id: 'a1', name: 'Jordan' }],
+      workItems: [assigned, current.workItems[1], current.workItems[2]],
+    })
+    renderApp('/data')
+    await user.upload(
+      screen.getByLabelText('Jira CSV file (.csv)'),
+      new File(['Summary,Issue key,Status\nNew brakes,BIKE-53,Done'], 'issues.csv', { type: 'text/csv' }),
+    )
+    await user.selectOptions(await screen.findByLabelText('Destination project'), 'p1')
+    await user.click(screen.getByRole('button', { name: 'Delete all and reimport' }))
+    const dialog = screen.getByRole('dialog', { name: 'Delete all work items in Bike calculator?' })
+    expect(dialog).toHaveTextContent('This removes 2 work items')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(dialog).not.toHaveAttribute('open')
+    expect(stored().workItems.map((item) => item.id)).toEqual(['w1', 'w2', 'w3'])
+
+    await user.click(screen.getByRole('button', { name: 'Delete all and reimport' }))
+    await user.click(screen.getByRole('button', { name: 'Delete all work items and import' }))
+    const saved = stored()
+    expect(saved.sprints).toEqual(current.sprints)
+    expect(saved.assignees).toEqual([{ id: 'a1', name: 'Jordan' }])
+    expect(saved.workItems.map((item) => item.projectId)).toEqual(['p2', 'p1'])
+    expect(saved.workItems.find((item) => item.projectId === 'p2')?.id).toBe('w3')
+    expect(saved.workItems.find((item) => item.projectId === 'p1')).toMatchObject({
+      title: 'New brakes',
+      jiraIssueKey: 'BIKE-53',
+      sprintId: null,
+      status: 'done',
+    })
+    expect(saved.workItems.find((item) => item.projectId === 'p1')?.id).not.toBe('w1')
+    expect(screen.getByRole('status')).toHaveTextContent('Deleted 2 work items in Bike calculator and imported issues.csv. Added 1.')
+  })
+
+  it('deletes the project named in the confirmation when the destination changes', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    renderApp('/data')
+    await user.upload(
+      screen.getByLabelText('Jira CSV file (.csv)'),
+      new File(['Summary,Issue key,Status\nNew brakes,BIKE-53,Done'], 'issues.csv', { type: 'text/csv' }),
+    )
+    await user.selectOptions(await screen.findByLabelText('Destination project'), 'p1')
+    await user.click(screen.getByRole('button', { name: 'Delete all and reimport' }))
+    const dialog = screen.getByRole('dialog', { name: 'Delete all work items in Bike calculator?' })
+    await user.selectOptions(screen.getByLabelText('Destination project'), 'p2')
+    expect(dialog).toHaveTextContent('Bike calculator')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete all work items and import' }))
+    const saved = stored()
+    expect(saved.workItems.find((item) => item.projectId === 'p2')?.id).toBe('w3')
+    expect(saved.workItems.filter((item) => item.projectId === 'p1')).toHaveLength(1)
+    expect(saved.workItems.find((item) => item.projectId === 'p1')).toMatchObject({ title: 'New brakes' })
+    expect(screen.getByRole('status')).toHaveTextContent('Deleted 2 work items in Bike calculator')
+  })
+
+  it('names statuses in the replace confirmation that the merge preview skips', async () => {
+    const user = userEvent.setup()
+    const completedItem = { ...current.workItems[0], sprintId: 's1', status: 'done' as const, jiraIssueKey: 'BIKE-53' }
+    saveData({
+      ...current,
+      sprints: [{ ...current.sprints[0], state: 'completed' }],
+      workItems: [completedItem, current.workItems[1]],
+    })
+    renderApp('/data')
+    await user.upload(
+      screen.getByLabelText('Jira CSV file (.csv)'),
+      new File(['Summary,Issue key,Status\nNew brakes,BIKE-53,Waiting on vendor'], 'issues.csv', { type: 'text/csv' }),
+    )
+    await user.selectOptions(await screen.findByLabelText('Destination project'), 'p1')
+    expect(screen.queryByText(/This import will add/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delete all and reimport' }))
+    expect(screen.getByRole('dialog', { name: 'Delete all work items in Bike calculator?' })).toHaveTextContent('This adds Waiting on vendor')
+  })
+
   it('updates the title and preserves the status of an item in a completed sprint', async () => {
     const user = userEvent.setup()
     const completedItem = { ...current.workItems[0], sprintId: 's1', status: 'done' as const, jiraIssueKey: 'BIKE-53' }

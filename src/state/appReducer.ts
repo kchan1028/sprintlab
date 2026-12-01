@@ -9,7 +9,7 @@ export type AppAction =
   | { type: 'workItem/updated'; workItem: WorkItem }
   /** Adds several work items in one save, e.g. accepted AI drafts. */
   | { type: 'workItems/added'; workItems: WorkItem[] }
-  | { type: 'workItems/imported'; projectId: string; newStatuses: CustomStatus[]; added: WorkItem[]; updated: WorkItem[] }
+  | { type: 'workItems/imported'; projectId: string; newStatuses: CustomStatus[]; added: WorkItem[]; updated: WorkItem[]; replace?: boolean }
   | { type: 'sprint/created'; sprint: Sprint }
   | { type: 'sprint/updated'; sprint: Sprint }
   /** Removes a project with its work items and sprints. */
@@ -52,6 +52,9 @@ export function appReducer(state: AppData, action: AppAction): AppData {
       return { ...state, workItems: [...state.workItems, ...action.workItems] }
     case 'workItems/imported': {
       const updated = new Map(action.updated.map((item) => [item.id, item]))
+      const workItems = action.replace
+        ? [...state.workItems.filter((item) => item.projectId !== action.projectId), ...action.added]
+        : [...state.workItems.map((item) => updated.get(item.id) ?? item), ...action.added]
       return {
         ...state,
         projects: action.newStatuses.length === 0 ? state.projects : state.projects.map((project) =>
@@ -59,7 +62,7 @@ export function appReducer(state: AppData, action: AppAction): AppData {
             ? { ...project, customStatuses: [...(project.customStatuses ?? []), ...action.newStatuses] }
             : project,
         ),
-        workItems: [...state.workItems.map((item) => updated.get(item.id) ?? item), ...action.added],
+        workItems,
       }
     }
     case 'sprint/created':

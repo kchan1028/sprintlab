@@ -36,6 +36,14 @@ describe('planJiraImport', () => {
     }])
   })
 
+  it('treats a replace as all new issues and ignores existing matches', () => {
+    const duplicate = { ...item, id: 'w2', jiraIssueKey: issue.key }
+    const plan = planJiraImport([issue], [item, duplicate], 'p1', [], [], true)
+    expect(plan.ambiguousKeys).toEqual([])
+    expect(plan.updated).toEqual([])
+    expect(plan.added).toEqual([{ ...issue, importedStatus: 'backlog' }])
+  })
+
   it('prefers stored keys over editable descriptions and flags duplicate matches', () => {
     const stored = { ...item, id: 'w2', jiraIssueKey: issue.key, description: 'Edited' }
     expect(planJiraImport([issue], [item, stored], 'p1', [])).toEqual({

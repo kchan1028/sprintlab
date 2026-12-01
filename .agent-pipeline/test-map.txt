@@ -18,6 +18,7 @@ src/domain/jiraCsv.ts=e2e/jira-import.e2e.ts
 src/domain/jiraImportPlan.ts=e2e/jira-custom-statuses.e2e.ts
 src/domain/jiraImportPlan.ts=e2e/jira-fields.e2e.ts
 src/domain/jiraImportPlan.ts=e2e/jira-import.e2e.ts
+src/domain/planning.ts=e2e/work-item-list.e2e.ts
 src/domain/storyExport.ts=e2e/jira-custom-statuses.e2e.ts
 src/domain/storyExport.ts=e2e/story-export.e2e.ts
 src/domain/types.ts=e2e/assignees.e2e.ts

@@ -1,9 +1,15 @@
 import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
+  assigneeFilterFromSelect,
+  assigneeSelectValue,
   filterToParam,
+  matchesAssignee,
   matchesFilter,
+  assigneeParam,
+  parseAssigneeFilter,
   parseSprintFilter,
+  type AssigneeFilter,
   type SprintFilter,
 } from '../../domain/planning'
 import { SPRINT_STATE_LABELS, sortSprints } from '../../domain/sprint'
@@ -27,6 +33,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
   const assignees = data.assignees ?? []
   const [creating, setCreating] = useState(false)
   const filterRef = useRef<HTMLSelectElement>(null)
+  const assigneeRef = useRef<HTMLSelectElement>(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const { returnTo, focusTarget } = useFocusReturn()
 
@@ -44,20 +51,32 @@ export function WorkItemsSection({ project }: { project: Project }) {
   const filter = requestedFilter === null && active
     ? { kind: 'sprint' as const, sprintId: active.id }
     : parseSprintFilter(requestedFilter, sprints)
+  const assigneeFilter = parseAssigneeFilter(searchParams.get('assignee'), assignees)
   const activeSprintView = filter.kind === 'sprint' && filter.sprintId === active?.id
-  const visibleItems = items.filter((w) => matchesFilter(w, filter))
+  const visibleItems = items.filter((w) => matchesFilter(w, filter) && matchesAssignee(w, assigneeFilter))
+  const sprintFiltered = filter.kind !== 'all'
+  const assigneeFiltered = assigneeFilter.kind !== 'all'
+
+  function writeParams(change: (params: URLSearchParams) => void) {
+    setSearchParams((current) => {
+      // Copy rather than mutate the router's current params.
+      const next = new URLSearchParams(current)
+      change(next)
+      return next
+    }, { replace: true })
+  }
+
+  function setSprintParam(params: URLSearchParams, next: SprintFilter) {
+    params.set('sprint', filterToParam(next))
+  }
+
+  function setAssigneeParam(params: URLSearchParams, next: AssigneeFilter) {
+    if (next.kind === 'all') params.delete('assignee')
+    else params.set('assignee', next.kind === 'none' ? 'none' : assigneeParam(next.assigneeId))
+  }
 
   function setFilter(next: SprintFilter) {
-    const value = filterToParam(next)
-    setSearchParams(
-      (current) => {
-        // Copy rather than mutate the router's current params.
-        const next = new URLSearchParams(current)
-        next.set('sprint', value)
-        return next
-      },
-      { replace: true },
-    )
+    writeParams((params) => setSprintParam(params, next))
   }
 
   function setView(view: 'board' | 'list') {
@@ -81,12 +100,20 @@ export function WorkItemsSection({ project }: { project: Project }) {
   function handleCreate(input: WorkItemInput) {
     const workItem = createWorkItem(input, project.id, crypto.randomUUID(), now())
     dispatch({ type: 'workItem/created', workItem })
-    // New work remains unassigned; reveal it when the current sprint filter would hide it.
-    if (!matchesFilter(workItem, filter)) setFilter({ kind: 'none' })
+    // New work starts with no sprint. Reveal it when either filter would hide it.
+    const hideSprint = !matchesFilter(workItem, filter)
+    const hideAssignee = !matchesAssignee(workItem, assigneeFilter)
+    if (hideSprint || hideAssignee) {
+      writeParams((params) => {
+        if (hideSprint) setSprintParam(params, { kind: 'none' })
+        if (hideAssignee) setAssigneeParam(params, { kind: 'all' })
+      })
+    }
     close()
   }
 
   const filterValue = filter.kind === 'sprint' ? filter.sprintId : filter.kind
+  const assigneeValue = assigneeSelectValue(assigneeFilter)
 
   return (
     <section aria-labelledby="board-heading" className="work-section">
@@ -125,12 +152,30 @@ export function WorkItemsSection({ project }: { project: Project }) {
             </option>
           ))}
         </select>
-        {filter.kind !== 'all' && (
+        <label htmlFor="assignee-filter">Assignee</label>
+        <select
+          id="assignee-filter"
+          ref={assigneeRef}
+          value={assigneeValue}
+          onChange={(event) => {
+            writeParams((params) => setAssigneeParam(params, assigneeFilterFromSelect(event.target.value)))
+          }}
+        >
+          <option value="all">All assignees</option>
+          <option value="none">No SprintLab assignee</option>
+          {assignees.map((person) => (
+            <option key={person.id} value={assigneeSelectValue({ kind: 'assignee', assigneeId: person.id })}>{person.name}</option>
+          ))}
+        </select>
+        {(sprintFiltered || assigneeFiltered) && (
           <p className="filter-status" role="status">
             Showing {visibleItems.length} of {items.length} items.{' '}
             <button type="button" className="link-button" onClick={() => {
-              filterRef.current?.focus()
-              setFilter({ kind: 'all' })
+              ;(sprintFiltered ? filterRef : assigneeRef).current?.focus()
+              writeParams((params) => {
+                setSprintParam(params, { kind: 'all' })
+                setAssigneeParam(params, { kind: 'all' })
+              })
             }}>
               Show all
             </button>
@@ -150,9 +195,15 @@ export function WorkItemsSection({ project }: { project: Project }) {
       </p>
       {listView ? (
         visibleItems.length > 0 ? (
-          <WorkItemList items={visibleItems} customStatuses={project.customStatuses} sprints={sprints} issueHref={issueHref} />
+          <WorkItemList items={visibleItems} customStatuses={project.customStatuses} sprints={sprints} assignees={assignees} issueHref={issueHref} />
         ) : items.length > 0 ? (
-          <p className="empty-state">No work items match this sprint filter.</p>
+          <p className="empty-state">
+            {sprintFiltered && assigneeFiltered
+              ? 'No work items match these filters.'
+              : assigneeFiltered
+                ? 'No work items match this assignee filter.'
+                : 'No work items match this sprint filter.'}
+          </p>
         ) : null
       ) : (
         <Board
