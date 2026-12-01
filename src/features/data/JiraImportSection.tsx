@@ -8,6 +8,9 @@ import { mergeJiraFields, planJiraImport } from '../../domain/jiraImportPlan'
 
 type Preview = { fileName: string; issues: JiraIssue[] }
 
+/** Project and file named in the delete confirmation. The close handler must use this, not the live form. */
+type ReplaceRequest = { projectId: string; projectName: string; fileName: string; issues: JiraIssue[] }
+
 function currentTimestamp(): string {
   return new Date().toISOString()
 }
@@ -21,23 +24,26 @@ export function JiraImportSection({ announce, confirmation }: {
   const [error, setError] = useState('')
   const [reading, setReading] = useState(false)
   const [projectId, setProjectId] = useState('')
-  const [replaceOpen, setReplaceOpen] = useState(false)
+  const [replaceRequest, setReplaceRequest] = useState<ReplaceRequest | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const replaceDialog = useRef<HTMLDialogElement>(null)
   const confirmationRef = useRef<HTMLParagraphElement>(null)
   const latestRead = useRef(0)
   const project = data.projects.find((candidate) => candidate.id === projectId)
+  const replaceProject = replaceRequest
+    ? data.projects.find((candidate) => candidate.id === replaceRequest.projectId)
+    : undefined
 
   const plan = preview && project ? planJiraImport(preview.issues, data.workItems, project.id, data.sprints, project.customStatuses) : null
-  const replacePlan = replaceOpen && preview && project
-    ? planJiraImport(preview.issues, data.workItems, project.id, data.sprints, project.customStatuses, true)
+  const replacePlan = replaceRequest && replaceProject
+    ? planJiraImport(replaceRequest.issues, data.workItems, replaceProject.id, data.sprints, replaceProject.customStatuses, true)
     : null
 
   useEffect(() => {
     const dialog = replaceDialog.current
-    if (!replaceOpen || !dialog || dialog.open) return
+    if (!replaceRequest || !dialog || dialog.open) return
     dialog.showModal()
-  }, [replaceOpen])
+  }, [replaceRequest])
   // Notices describe what the import will do: an update that keeps its status (completed sprint) isn't listed.
   const keptKeys = new Set(plan?.updated.filter(({ issue, status }) => status !== issue.status).map(({ issue }) => issue.key))
   const moving = preview ? preview.issues.filter((issue) => !keptKeys.has(issue.key)) : []
@@ -71,14 +77,10 @@ export function JiraImportSection({ announce, confirmation }: {
     }
   }
 
-  function confirmImport(replace = false) {
-    if (!preview || !project) return
-    const activePlan = replace
-      ? planJiraImport(preview.issues, data.workItems, project.id, data.sprints, project.customStatuses, true)
-      : plan
-    if (!activePlan || activePlan.ambiguousKeys.length) return
+  function confirmImport() {
+    if (!preview || !project || !plan || plan.ambiguousKeys.length) return
+    const activePlan = plan
     const now = currentTimestamp()
-    const removed = replace ? data.workItems.filter((item) => item.projectId === project.id).length : 0
     const added = activePlan.added.map((issue) => ({
       ...createWorkItem({
         ...emptyWorkItemInput(),
@@ -92,7 +94,7 @@ export function JiraImportSection({ announce, confirmation }: {
       ...(issue.acceptanceCriteria !== undefined && { acceptanceCriteria: issue.acceptanceCriteria }),
       status: issue.importedStatus,
     }))
-    const updated = replace ? [] : activePlan.updated.map(({ issue, item, status }) => ({
+    const updated = activePlan.updated.map(({ issue, item, status }) => ({
       ...updateWorkItem(item, {
         ...toWorkItemInput(item),
         ...issue.input,
@@ -111,13 +113,51 @@ export function JiraImportSection({ announce, confirmation }: {
       newStatuses: activePlan.newStatuses,
       added,
       updated,
-      ...(replace && { replace: true }),
     })
     setPreview(null)
     fileInput.current?.focus()
-    announce(replace
-      ? `Deleted ${removed} work items in ${project.name} and imported ${preview.fileName}. Added ${added.length}.`
-      : `Imported ${preview.fileName} into ${project.name}. Added ${added.length} and updated ${updated.length}.`)
+    announce(`Imported ${preview.fileName} into ${project.name}. Added ${added.length} and updated ${updated.length}.`)
+    requestAnimationFrame(() => confirmationRef.current?.scrollIntoView?.({ block: 'nearest' }))
+  }
+
+  function confirmReplace(request: ReplaceRequest) {
+    const destination = data.projects.find((candidate) => candidate.id === request.projectId)
+    if (!destination) return
+    const activePlan = planJiraImport(
+      request.issues,
+      data.workItems,
+      destination.id,
+      data.sprints,
+      destination.customStatuses,
+      true,
+    )
+    if (activePlan.ambiguousKeys.length) return
+    const now = currentTimestamp()
+    const removed = data.workItems.filter((item) => item.projectId === destination.id).length
+    const added = activePlan.added.map((issue) => ({
+      ...createWorkItem({
+        ...emptyWorkItemInput(),
+        ...issue.input,
+        description: jiraImportDescription(issue),
+      }, destination.id, crypto.randomUUID(), now),
+      jiraIssueKey: issue.key,
+      jiraFields: issue.fields,
+      ...(issue.assignee !== undefined && { jiraAssignee: issue.assignee }),
+      ...(issue.comments !== undefined && { jiraComments: issue.comments }),
+      ...(issue.acceptanceCriteria !== undefined && { acceptanceCriteria: issue.acceptanceCriteria }),
+      status: issue.importedStatus,
+    }))
+    dispatch({
+      type: 'workItems/imported',
+      projectId: destination.id,
+      newStatuses: activePlan.newStatuses,
+      added,
+      updated: [],
+      replace: true,
+    })
+    setPreview(null)
+    fileInput.current?.focus()
+    announce(`Deleted ${removed} work items in ${destination.name} and imported ${request.fileName}. Added ${added.length}.`)
     requestAnimationFrame(() => confirmationRef.current?.scrollIntoView?.({ block: 'nearest' }))
   }
 
@@ -193,7 +233,15 @@ export function JiraImportSection({ announce, confirmation }: {
           )}
           <div className="actions">
             <button type="button" disabled={!plan || plan.ambiguousKeys.length > 0} onClick={() => confirmImport()}>Import Jira issues</button>
-            <button type="button" disabled={!project} onClick={() => setReplaceOpen(true)}>Delete all and reimport</button>
+            <button type="button" disabled={!project || !preview} onClick={() => {
+              if (!project || !preview) return
+              setReplaceRequest({
+                projectId: project.id,
+                projectName: project.name,
+                fileName: preview.fileName,
+                issues: preview.issues,
+              })
+            }}>Delete all and reimport</button>
             <button type="button" onClick={() => {
               setPreview(null)
               fileInput.current?.focus()
@@ -206,7 +254,7 @@ export function JiraImportSection({ announce, confirmation }: {
           )}
         </section>
       )}
-      {replaceOpen && (
+      {replaceRequest && (
       <dialog
         ref={replaceDialog}
         aria-labelledby="jira-replace-title"
@@ -214,17 +262,18 @@ export function JiraImportSection({ announce, confirmation }: {
         onClose={(event) => {
           const choice = event.currentTarget.returnValue
           event.currentTarget.returnValue = ''
-          setReplaceOpen(false)
-          if (choice === 'replace') confirmImport(true)
+          const request = replaceRequest
+          setReplaceRequest(null)
+          if (choice === 'replace') confirmReplace(request)
         }}
       >
-        <h1 id="jira-replace-title">Delete all work items in {project?.name ?? 'this project'}?</h1>
+        <h1 id="jira-replace-title">Delete all work items in {replaceRequest.projectName}?</h1>
         <p id="jira-replace-detail">
-          This removes {project ? data.workItems.filter((item) => item.projectId === project.id).length : 0} work items
-          in {project?.name ?? 'this project'}, then adds {replacePlan ? issueCount(replacePlan.added.length) : 'the file'}
-          {preview ? ` from ${preview.fileName}` : ''}.
+          This removes {data.workItems.filter((item) => item.projectId === replaceRequest.projectId).length} work items
+          in {replaceRequest.projectName}, then adds {replacePlan ? issueCount(replacePlan.added.length) : issueCount(replaceRequest.issues.length)}
+          {' '}from {replaceRequest.fileName}.
           {replacePlan && replacePlan.newStatuses.length > 0 && (
-            <> This adds {replacePlan.newStatuses.map(({ name }) => name).join(', ')} to {project?.name}.</>
+            <> This adds {replacePlan.newStatuses.map(({ name }) => name).join(', ')} to {replaceRequest.projectName}.</>
           )}{' '}
           Sprint assignments and other SprintLab edits on the removed items are lost.
           Sprints and other projects stay. This can’t be undone.

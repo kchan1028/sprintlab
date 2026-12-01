@@ -400,6 +400,26 @@ describe('Jira CSV import', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Deleted 2 work items in Bike calculator and imported issues.csv. Added 1.')
   })
 
+  it('deletes the project named in the confirmation when the destination changes', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    renderApp('/data')
+    await user.upload(
+      screen.getByLabelText('Jira CSV file (.csv)'),
+      new File(['Summary,Issue key,Status\nNew brakes,BIKE-53,Done'], 'issues.csv', { type: 'text/csv' }),
+    )
+    await user.selectOptions(await screen.findByLabelText('Destination project'), 'p1')
+    await user.click(screen.getByRole('button', { name: 'Delete all and reimport' }))
+    const dialog = screen.getByRole('dialog', { name: 'Delete all work items in Bike calculator?' })
+    await user.selectOptions(screen.getByLabelText('Destination project'), 'p2')
+    expect(dialog).toHaveTextContent('Bike calculator')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete all work items and import' }))
+    const saved = stored()
+    expect(saved.workItems.find((item) => item.projectId === 'p2')?.id).toBe('w3')
+    expect(saved.workItems.filter((item) => item.projectId === 'p1')).toHaveLength(1)
+    expect(saved.workItems.find((item) => item.projectId === 'p1')).toMatchObject({ title: 'New brakes' })
+    expect(screen.getByRole('status')).toHaveTextContent('Deleted 2 work items in Bike calculator')
+  })
+
   it('names statuses in the replace confirmation that the merge preview skips', async () => {
     const user = userEvent.setup()
     const completedItem = { ...current.workItems[0], sprintId: 's1', status: 'done' as const, jiraIssueKey: 'BIKE-53' }
