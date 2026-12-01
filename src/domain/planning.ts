@@ -1,5 +1,5 @@
 import { sortSprints } from './sprint'
-import type { Sprint, Timestamp, WorkItem } from './types'
+import type { Assignee, Sprint, Timestamp, WorkItem } from './types'
 
 /** Board filter: every item, items in no sprint, or one sprint's items. */
 export type SprintFilter = { kind: 'all' } | { kind: 'none' } | { kind: 'sprint'; sprintId: string }
@@ -44,4 +44,20 @@ export function filterToParam(filter: SprintFilter): string {
   if (filter.kind === 'all') return 'all'
   if (filter.kind === 'none') return 'none'
   return filter.sprintId
+}
+
+/** Board and list filter: every SprintLab assignee, items with none, or one person. */
+export type AssigneeFilter = { kind: 'all' } | { kind: 'none' } | { kind: 'assignee'; assigneeId: string }
+
+export function matchesAssignee(item: WorkItem, filter: AssigneeFilter): boolean {
+  if (filter.kind === 'all') return true
+  if (filter.kind === 'none') return item.assigneeId == null
+  return item.assigneeId === filter.assigneeId
+}
+
+/** Reads the `?assignee=` URL value; unknown ids fall back to showing everyone. */
+export function parseAssigneeFilter(value: string | null, assignees: readonly Pick<Assignee, 'id'>[]): AssigneeFilter {
+  if (value === 'none') return { kind: 'none' }
+  if (value && assignees.some((person) => person.id === value)) return { kind: 'assignee', assigneeId: value }
+  return { kind: 'all' }
 }

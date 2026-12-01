@@ -27,7 +27,9 @@ Built to explore product and frontend engineering decisions: what to prioritize 
 
 Jira CSV imports create a board column for each status name missing from the destination project. The preview lists the new columns, and later imports reuse them even if capitalization differs. A status in Jira’s Done category counts as completed work.
 
-In **Your data**, use **Import from Jira** to add issues or update matching issues by key. Comments and acceptance criteria from the CSV appear in their own sections on each issue.
+In **Your data**, use **Import from Jira** to add issues or update matching issues by key. **Delete all and reimport** removes every work item in the chosen project, then adds the file as new items. Other projects and sprints stay. Comments and acceptance criteria from the CSV appear in their own sections on each issue.
+
+On a project, **SprintLab assignee** filters the board and the list. **Show all** clears that filter and the sprint filter.
 
 Choose **System**, **Light**, or **Dark** in the header. Project data stays in the browser; JSON export/import provides a manual backup path. The optional AI story drafter is disabled on the public demo.
 

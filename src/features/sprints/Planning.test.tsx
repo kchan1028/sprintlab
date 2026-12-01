@@ -125,6 +125,73 @@ describe('Sprint planning', () => {
     expect(screen.getByRole('list', { name: 'Work items' })).toHaveTextContent('Export data')
   })
 
+  it('filters the board and the list by SprintLab assignee', async () => {
+    saveData({
+      ...emptyData(),
+      projects: [project],
+      sprints: [sprint('s1', 'Sprint 1', 'active'), sprint('s2', 'Sprint 2', 'planned'), sprint('s0', 'Sprint 0', 'completed')],
+      assignees: [{ id: 'a1', name: 'Jordan' }, { id: 'a2', name: 'Sam' }],
+      workItems: [
+        { ...item('w1', 'Export data'), assigneeId: 'a1' },
+        { ...item('w2', 'Fix crash', 's1'), assigneeId: 'a2' },
+        item('w3', 'Old work', 's0'),
+      ],
+    })
+    const user = userEvent.setup()
+    const app = renderApp('/projects/p1?sprint=all&assignee=missing')
+    expect(screen.getByLabelText('SprintLab assignee')).toHaveDisplayValue('All assignees')
+    expect(cardTitles()).toEqual(['Export data', 'Fix crash', 'Old work'])
+
+    await user.selectOptions(screen.getByLabelText('SprintLab assignee'), 'Jordan')
+    expect(cardTitles()).toEqual(['Export data'])
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 3 items.')
+
+    await user.click(screen.getByRole('button', { name: 'List' }))
+    const list = screen.getByRole('list', { name: 'Work items' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+    expect(list).toHaveTextContent('SprintLab assignee: Jordan')
+
+    await user.selectOptions(screen.getByLabelText('SprintLab assignee'), 'No SprintLab assignee')
+    expect(screen.getByRole('list', { name: 'Work items' })).toHaveTextContent('Old work')
+    expect(screen.queryByText('No work items match this assignee filter.')).not.toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('SprintLab assignee'), 'Sam')
+    await user.selectOptions(screen.getByLabelText('Show'), 'Sprint 2 (Planned)')
+    expect(screen.getByText('No work items match these filters.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Show all' }))
+    expect(screen.getByLabelText('SprintLab assignee')).toHaveDisplayValue('All assignees')
+    expect(screen.getByLabelText('Show')).toHaveDisplayValue('All items')
+    expect(within(screen.getByRole('list', { name: 'Work items' })).getAllByRole('listitem')).toHaveLength(3)
+    app.unmount()
+  })
+
+  it('keeps All items when the assignee filter changes after Show all', async () => {
+    saveData({
+      ...emptyData(),
+      projects: [project],
+      sprints: [sprint('s1', 'Sprint 1', 'active'), sprint('s2', 'Sprint 2', 'planned'), sprint('s0', 'Sprint 0', 'completed')],
+      assignees: [{ id: 'a1', name: 'Jordan' }, { id: 'a2', name: 'Sam' }],
+      workItems: [
+        { ...item('w1', 'Export data'), assigneeId: 'a1' },
+        { ...item('w2', 'Fix crash', 's1'), assigneeId: 'a2' },
+        item('w3', 'Old work', 's0'),
+      ],
+    })
+    const user = userEvent.setup()
+    renderApp('/projects/p1')
+    expect(cardTitles()).toEqual(['Fix crash'])
+    await user.click(screen.getByRole('button', { name: 'Show all' }))
+    expect(screen.getByLabelText('Show')).toHaveDisplayValue('All items')
+    await user.selectOptions(screen.getByLabelText('SprintLab assignee'), 'Jordan')
+    expect(screen.getByLabelText('Show')).toHaveDisplayValue('All items')
+    expect(cardTitles()).toEqual(['Export data'])
+    await user.click(screen.getByRole('button', { name: 'List' }))
+    expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Show')).toHaveDisplayValue('All items')
+    expect(screen.getByRole('list', { name: 'Work items' })).toHaveTextContent('SprintLab assignee: Jordan')
+  })
+
   it('reads the filter from the URL so it survives a reload', () => {
     renderApp('/projects/p1?sprint=s1')
     expect(screen.getByLabelText('Show')).toHaveDisplayValue('Sprint 1 (Active)')

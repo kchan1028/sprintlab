@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router'
 import { STATUS_LABELS, createWorkItem, emptyWorkItemInput, toWorkItemInput, updateWorkItem } from '../../domain/workItem'
 import { useAppData } from '../../state/useAppData'
@@ -21,12 +21,20 @@ export function JiraImportSection({ announce, confirmation }: {
   const [error, setError] = useState('')
   const [reading, setReading] = useState(false)
   const [projectId, setProjectId] = useState('')
+  const [replaceOpen, setReplaceOpen] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  const replaceDialog = useRef<HTMLDialogElement>(null)
   const confirmationRef = useRef<HTMLParagraphElement>(null)
   const latestRead = useRef(0)
   const project = data.projects.find((candidate) => candidate.id === projectId)
 
   const plan = preview && project ? planJiraImport(preview.issues, data.workItems, project.id, data.sprints, project.customStatuses) : null
+
+  useEffect(() => {
+    const dialog = replaceDialog.current
+    if (!replaceOpen || !dialog || dialog.open) return
+    dialog.showModal()
+  }, [replaceOpen])
   // Notices describe what the import will do: an update that keeps its status (completed sprint) isn't listed.
   const keptKeys = new Set(plan?.updated.filter(({ issue, status }) => status !== issue.status).map(({ issue }) => issue.key))
   const moving = preview ? preview.issues.filter((issue) => !keptKeys.has(issue.key)) : []
@@ -60,10 +68,15 @@ export function JiraImportSection({ announce, confirmation }: {
     }
   }
 
-  function confirmImport() {
-    if (!preview || !project || !plan || plan.ambiguousKeys.length) return
+  function confirmImport(replace = false) {
+    if (!preview || !project) return
+    const activePlan = replace
+      ? planJiraImport(preview.issues, data.workItems, project.id, data.sprints, project.customStatuses, true)
+      : plan
+    if (!activePlan || activePlan.ambiguousKeys.length) return
     const now = currentTimestamp()
-    const added = plan.added.map((issue) => ({
+    const removed = replace ? data.workItems.filter((item) => item.projectId === project.id).length : 0
+    const added = activePlan.added.map((issue) => ({
       ...createWorkItem({
         ...emptyWorkItemInput(),
         ...issue.input,
@@ -76,7 +89,7 @@ export function JiraImportSection({ announce, confirmation }: {
       ...(issue.acceptanceCriteria !== undefined && { acceptanceCriteria: issue.acceptanceCriteria }),
       status: issue.importedStatus,
     }))
-    const updated = plan.updated.map(({ issue, item, status }) => ({
+    const updated = replace ? [] : activePlan.updated.map(({ issue, item, status }) => ({
       ...updateWorkItem(item, {
         ...toWorkItemInput(item),
         ...issue.input,
@@ -89,10 +102,19 @@ export function JiraImportSection({ announce, confirmation }: {
       ...(issue.comments !== undefined && { jiraComments: issue.comments }),
       status,
     }))
-    dispatch({ type: 'workItems/imported', projectId: project.id, newStatuses: plan.newStatuses, added, updated })
+    dispatch({
+      type: 'workItems/imported',
+      projectId: project.id,
+      newStatuses: activePlan.newStatuses,
+      added,
+      updated,
+      ...(replace && { replace: true }),
+    })
     setPreview(null)
     fileInput.current?.focus()
-    announce(`Imported ${preview.fileName} into ${project.name}. Added ${added.length} and updated ${updated.length}.`)
+    announce(replace
+      ? `Deleted ${removed} work items in ${project.name} and imported ${preview.fileName}. Added ${added.length}.`
+      : `Imported ${preview.fileName} into ${project.name}. Added ${added.length} and updated ${updated.length}.`)
     requestAnimationFrame(() => confirmationRef.current?.scrollIntoView?.({ block: 'nearest' }))
   }
 
@@ -167,13 +189,44 @@ export function JiraImportSection({ announce, confirmation }: {
             </div>
           )}
           <div className="actions">
-            <button type="button" disabled={!plan || plan.ambiguousKeys.length > 0} onClick={confirmImport}>Import Jira issues</button>
+            <button type="button" disabled={!plan || plan.ambiguousKeys.length > 0} onClick={() => confirmImport()}>Import Jira issues</button>
+            <button type="button" disabled={!project} onClick={() => setReplaceOpen(true)}>Delete all and reimport</button>
             <button type="button" onClick={() => {
               setPreview(null)
               fileInput.current?.focus()
             }}>Cancel Jira import</button>
           </div>
+          {project && (
+            <p className="field-hint">
+              Delete all and reimport removes every work item in {project.name}, then adds the issues in this file. Sprint assignments on those items are not kept.
+            </p>
+          )}
         </section>
+      )}
+      {replaceOpen && (
+      <dialog
+        ref={replaceDialog}
+        aria-labelledby="jira-replace-title"
+        aria-describedby="jira-replace-detail"
+        onClose={(event) => {
+          const choice = event.currentTarget.returnValue
+          event.currentTarget.returnValue = ''
+          setReplaceOpen(false)
+          if (choice === 'replace') confirmImport(true)
+        }}
+      >
+        <h1 id="jira-replace-title">Delete all work items in {project?.name ?? 'this project'}?</h1>
+        <p id="jira-replace-detail">
+          This removes {project ? data.workItems.filter((item) => item.projectId === project.id).length : 0} work items
+          in {project?.name ?? 'this project'}, then imports {preview ? issueCount(preview.issues.length) : 'the file'}.
+          Sprint assignments and other SprintLab edits on the removed items are lost.
+          Sprints and other projects stay. This can’t be undone.
+        </p>
+        <form method="dialog" className="actions">
+          <button value="cancel" autoFocus>Cancel</button>
+          <button value="replace" className="danger-button">Delete all work items and import</button>
+        </form>
+      </dialog>
       )}
     </section>
   )

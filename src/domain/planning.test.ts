@@ -3,7 +3,9 @@ import {
   assignWorkItem,
   assignableSprints,
   filterToParam,
+  matchesAssignee,
   matchesFilter,
+  parseAssigneeFilter,
   parseSprintFilter,
 } from './planning'
 import { createSprint } from './sprint'
@@ -75,5 +77,20 @@ describe('filters', () => {
     expect(matchesFilter(item('s1'), { kind: 'none' })).toBe(false)
     expect(matchesFilter(item('s1'), { kind: 'sprint', sprintId: 's1' })).toBe(true)
     expect(matchesFilter(item('s2'), { kind: 'sprint', sprintId: 's1' })).toBe(false)
+  })
+
+  it('parses a SprintLab assignee and matches only that person', () => {
+    const people = [{ id: 'a1' }]
+    const assigned = { ...item(), assigneeId: 'a1' }
+    const cleared = { ...item(), assigneeId: null }
+    expect(parseAssigneeFilter(null, people)).toEqual({ kind: 'all' })
+    expect(parseAssigneeFilter('none', people)).toEqual({ kind: 'none' })
+    expect(parseAssigneeFilter('a1', people)).toEqual({ kind: 'assignee', assigneeId: 'a1' })
+    expect(parseAssigneeFilter('missing', people)).toEqual({ kind: 'all' })
+    expect(matchesAssignee(assigned, { kind: 'assignee', assigneeId: 'a1' })).toBe(true)
+    expect(matchesAssignee(item(), { kind: 'assignee', assigneeId: 'a1' })).toBe(false)
+    expect(matchesAssignee(cleared, { kind: 'none' })).toBe(true)
+    expect(matchesAssignee(assigned, { kind: 'none' })).toBe(false)
+    expect(matchesAssignee(assigned, { kind: 'all' })).toBe(true)
   })
 })

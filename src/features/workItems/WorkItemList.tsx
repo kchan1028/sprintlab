@@ -1,16 +1,18 @@
 import { Link } from 'react-router'
-import type { CustomStatus, Sprint, WorkItem } from '../../domain/types'
+import type { Assignee, CustomStatus, Sprint, WorkItem } from '../../domain/types'
 import { PRIORITY_LABELS, statusLabel, TYPE_LABELS } from '../../domain/workItem'
 
 interface WorkItemListProps {
   items: WorkItem[]
   customStatuses?: CustomStatus[]
   sprints: Sprint[]
+  assignees: Assignee[]
   issueHref: (item: WorkItem) => string
 }
 
-export function WorkItemList({ items, customStatuses, sprints, issueHref }: WorkItemListProps) {
+export function WorkItemList({ items, customStatuses, sprints, assignees, issueHref }: WorkItemListProps) {
   const sprintNames = new Map(sprints.map(({ id, name }) => [id, name]))
+  const assigneeNames = new Map(assignees.map((person) => [person.id, person.name]))
 
   return (
     <ul className="work-item-list" role="list" aria-label="Work items">
@@ -28,6 +30,9 @@ export function WorkItemList({ items, customStatuses, sprints, issueHref }: Work
               <span className={`badge badge-${item.type}`}>{TYPE_LABELS[item.type]}</span>
               <span className={`priority priority-${item.priority}`}>{PRIORITY_LABELS[item.priority]} priority</span>
               <span className="item-meta">{sprint ? `Sprint: ${sprint}` : 'No sprint assigned'}</span>
+              {item.assigneeId && (
+                <span className="item-meta">SprintLab assignee: {assigneeNames.get(item.assigneeId) ?? 'Unknown assignee'}</span>
+              )}
             </div>
           </li>
         )

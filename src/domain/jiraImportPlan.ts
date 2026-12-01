@@ -8,7 +8,14 @@ export function mergeJiraFields(previous: JiraField[], incoming: JiraField[]): J
   return [...incoming, ...previous.filter(({ name }) => !incomingNames.has(columnKey(name)))]
 }
 
-export function planJiraImport(issues: JiraIssue[], workItems: WorkItem[], projectId: string, sprints: Sprint[], customStatuses: readonly CustomStatus[] = []) {
+export function planJiraImport(
+  issues: JiraIssue[],
+  workItems: WorkItem[],
+  projectId: string,
+  sprints: Sprint[],
+  customStatuses: readonly CustomStatus[] = [],
+  replace = false,
+) {
   const completedSprintIds = new Set(
     sprints.filter((sprint) => sprint.projectId === projectId && sprint.state === 'completed').map((sprint) => sprint.id),
   )
@@ -48,7 +55,7 @@ export function planJiraImport(issues: JiraIssue[], workItems: WorkItem[], proje
   const updated: { issue: JiraIssue; item: WorkItem; status: Status }[] = []
   const ambiguousKeys: string[] = []
   for (const issue of issues) {
-    const existing = matches.get(issue.key)
+    const existing = replace ? undefined : matches.get(issue.key)
     if (!existing) added.push({ ...issue, importedStatus: importedStatus(issue, 'backlog') })
     else if (existing.length === 1) {
       const [item] = existing
