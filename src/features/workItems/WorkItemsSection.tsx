@@ -6,9 +6,9 @@ import {
   filterToParam,
   matchesAssignee,
   matchesFilter,
+  assigneeParam,
   parseAssigneeFilter,
   parseSprintFilter,
-  unassignedAssigneeParam,
   type AssigneeFilter,
   type SprintFilter,
 } from '../../domain/planning'
@@ -72,7 +72,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
 
   function setAssigneeParam(params: URLSearchParams, next: AssigneeFilter) {
     if (next.kind === 'all') params.delete('assignee')
-    else params.set('assignee', next.kind === 'none' ? unassignedAssigneeParam(assignees) : next.assigneeId)
+    else params.set('assignee', next.kind === 'none' ? 'none' : assigneeParam(next.assigneeId))
   }
 
   function setFilter(next: SprintFilter) {

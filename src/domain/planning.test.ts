@@ -7,9 +7,9 @@ import {
   assigneeFilterFromSelect,
   assigneeSelectValue,
   matchesFilter,
+  assigneeParam,
   parseAssigneeFilter,
   parseSprintFilter,
-  unassignedAssigneeParam,
 } from './planning'
 import { createSprint } from './sprint'
 import type { Sprint } from './types'
@@ -91,10 +91,11 @@ describe('filters', () => {
     expect(parseAssigneeFilter('a1', people)).toEqual({ kind: 'assignee', assigneeId: 'a1' })
     expect(parseAssigneeFilter('missing', people)).toEqual({ kind: 'all' })
     const reserved = [{ id: 'all' }, { id: 'none' }]
+    expect(parseAssigneeFilter('none', reserved)).toEqual({ kind: 'none' })
     expect(parseAssigneeFilter('all', reserved)).toEqual({ kind: 'assignee', assigneeId: 'all' })
-    expect(parseAssigneeFilter('none', reserved)).toEqual({ kind: 'assignee', assigneeId: 'none' })
-    expect(unassignedAssigneeParam(reserved)).toBe('none~')
-    expect(parseAssigneeFilter('none~', reserved)).toEqual({ kind: 'none' })
+    expect(assigneeParam('none')).toBe('id:none')
+    expect(parseAssigneeFilter('id:none', reserved)).toEqual({ kind: 'assignee', assigneeId: 'none' })
+    expect(parseAssigneeFilter('id:none', people)).toEqual({ kind: 'all' })
     expect(assigneeSelectValue({ kind: 'assignee', assigneeId: 'all' })).toBe('person:all')
     expect(assigneeSelectValue({ kind: 'none' })).toBe('none')
     expect(assigneeFilterFromSelect('person:none')).toEqual({ kind: 'assignee', assigneeId: 'none' })

@@ -146,6 +146,12 @@ describe('Sprint planning', () => {
     expect(cardTitles()).toEqual(['Export data'])
     expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 3 items.')
 
+    await user.click(screen.getByRole('link', { name: 'Export data' }))
+    await user.click(screen.getByRole('link', { name: 'Back to board' }))
+    expect(screen.getByLabelText('Show')).toHaveDisplayValue('All items')
+    expect(screen.getByLabelText('SprintLab assignee')).toHaveDisplayValue('Jordan')
+    expect(cardTitles()).toEqual(['Export data'])
+
     await user.click(screen.getByRole('button', { name: 'List' }))
     const list = screen.getByRole('list', { name: 'Work items' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(1)
