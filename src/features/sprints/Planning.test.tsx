@@ -139,17 +139,17 @@ describe('Sprint planning', () => {
     })
     const user = userEvent.setup()
     const app = renderApp('/projects/p1?sprint=all&assignee=missing')
-    expect(screen.getByLabelText('SprintLab assignee')).toHaveDisplayValue('All assignees')
+    expect(screen.getByLabelText('Assignee')).toHaveDisplayValue('All assignees')
     expect(cardTitles()).toEqual(['Export data', 'Fix crash', 'Old work'])
 
-    await user.selectOptions(screen.getByLabelText('SprintLab assignee'), 'Jordan')
+    await user.selectOptions(screen.getByLabelText('Assignee'), 'Jordan')
     expect(cardTitles()).toEqual(['Export data'])
     expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 3 items.')
 
     await user.click(screen.getByRole('link', { name: 'Export data' }))
     await user.click(screen.getByRole('link', { name: 'Back to board' }))
     expect(screen.getByLabelText('Show')).toHaveDisplayValue('All items')
-    expect(screen.getByLabelText('SprintLab assignee')).toHaveDisplayValue('Jordan')
+    expect(screen.getByLabelText('Assignee')).toHaveDisplayValue('Jordan')
     expect(cardTitles()).toEqual(['Export data'])
 
     await user.click(screen.getByRole('button', { name: 'List' }))
@@ -157,16 +157,16 @@ describe('Sprint planning', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(1)
     expect(list).toHaveTextContent('SprintLab assignee: Jordan')
 
-    await user.selectOptions(screen.getByLabelText('SprintLab assignee'), 'No SprintLab assignee')
+    await user.selectOptions(screen.getByLabelText('Assignee'), 'No SprintLab assignee')
     expect(screen.getByRole('list', { name: 'Work items' })).toHaveTextContent('Old work')
     expect(screen.queryByText('No work items match this assignee filter.')).not.toBeInTheDocument()
 
-    await user.selectOptions(screen.getByLabelText('SprintLab assignee'), 'Sam')
+    await user.selectOptions(screen.getByLabelText('Assignee'), 'Sam')
     await user.selectOptions(screen.getByLabelText('Show'), 'Sprint 2 (Planned)')
     expect(screen.getByText('No work items match these filters.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Show all' }))
-    expect(screen.getByLabelText('SprintLab assignee')).toHaveDisplayValue('All assignees')
+    expect(screen.getByLabelText('Assignee')).toHaveDisplayValue('All assignees')
     expect(screen.getByLabelText('Show')).toHaveDisplayValue('All items')
     expect(within(screen.getByRole('list', { name: 'Work items' })).getAllByRole('listitem')).toHaveLength(3)
     app.unmount()
@@ -188,22 +188,22 @@ describe('Sprint planning', () => {
     const assigneeQuery = (name: string) =>
       new URL(screen.getByRole('link', { name }).getAttribute('href') ?? '', 'http://localhost').searchParams.get('assignee')
 
-    await user.selectOptions(screen.getByLabelText('SprintLab assignee'), 'Literal none')
+    await user.selectOptions(screen.getByLabelText('Assignee'), 'Literal none')
     expect(cardTitles()).toEqual(['Export data'])
     const literal = assigneeQuery('Export data')
 
-    await user.selectOptions(screen.getByLabelText('SprintLab assignee'), 'Encoded none')
+    await user.selectOptions(screen.getByLabelText('Assignee'), 'Encoded none')
     expect(cardTitles()).toEqual(['Fix crash'])
     const encoded = assigneeQuery('Fix crash')
     expect(literal).not.toBe(encoded)
 
     app.unmount()
     const literalApp = renderApp(`/projects/p1?sprint=all&assignee=${encodeURIComponent(literal ?? '')}`)
-    expect(screen.getByLabelText('SprintLab assignee')).toHaveDisplayValue('Literal none')
+    expect(screen.getByLabelText('Assignee')).toHaveDisplayValue('Literal none')
     expect(cardTitles()).toEqual(['Export data'])
     literalApp.unmount()
     renderApp(`/projects/p1?sprint=all&assignee=${encodeURIComponent(encoded ?? '')}`)
-    expect(screen.getByLabelText('SprintLab assignee')).toHaveDisplayValue('Encoded none')
+    expect(screen.getByLabelText('Assignee')).toHaveDisplayValue('Encoded none')
     expect(cardTitles()).toEqual(['Fix crash'])
   })
 
@@ -224,7 +224,7 @@ describe('Sprint planning', () => {
     expect(cardTitles()).toEqual(['Fix crash'])
     await user.click(screen.getByRole('button', { name: 'Show all' }))
     expect(screen.getByLabelText('Show')).toHaveDisplayValue('All items')
-    await user.selectOptions(screen.getByLabelText('SprintLab assignee'), 'Jordan')
+    await user.selectOptions(screen.getByLabelText('Assignee'), 'Jordan')
     expect(screen.getByLabelText('Show')).toHaveDisplayValue('All items')
     expect(cardTitles()).toEqual(['Export data'])
     await user.click(screen.getByRole('button', { name: 'List' }))

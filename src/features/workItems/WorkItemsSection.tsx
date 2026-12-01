@@ -152,7 +152,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
             </option>
           ))}
         </select>
-        <label htmlFor="assignee-filter">SprintLab assignee</label>
+        <label htmlFor="assignee-filter">Assignee</label>
         <select
           id="assignee-filter"
           ref={assigneeRef}
