@@ -4,6 +4,7 @@ import { createProject, updateProject, type ProjectInput } from '../../domain/pr
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useFocusReturn } from '../../lib/useFocusReturn'
 import { useAppData } from '../../state/useAppData'
+import { JiraImportSection } from '../data/JiraImportSection'
 import { useAddDemo } from '../data/useAddDemo'
 import { WorkProgress } from '../../components/WorkProgress'
 import { ProjectForm } from './ProjectForm'
@@ -17,6 +18,8 @@ function now() {
 export function ProjectsPage() {
   const { data, dispatch } = useAppData()
   const [editing, setEditing] = useState<Editing>({ mode: 'none' })
+  const [importOpen, setImportOpen] = useState(false)
+  const [importStatus, setImportStatus] = useState<string | null>(null)
   const { returnTo, focusTarget } = useFocusReturn()
   const addDemo = useAddDemo()
   useDocumentTitle('Projects')
@@ -48,13 +51,35 @@ export function ProjectsPage() {
       <div className="section-header">
         <h2 id="projects-heading">Projects</h2>
         {editing.mode === 'none' && (
-          <button type="button" className="button-primary" ref={focusTarget('new')} onClick={() => setEditing({ mode: 'create' })}>
-            New project
-          </button>
+          <div className="header-actions">
+            <button
+              type="button"
+              aria-expanded={importOpen}
+              aria-controls="jira-import"
+              onClick={() => setImportOpen((open) => !open)}
+            >
+              Import from Jira
+            </button>
+            <button
+              type="button"
+              className="button-primary"
+              ref={focusTarget('new')}
+              onClick={() => {
+                setImportOpen(false)
+                setEditing({ mode: 'create' })
+              }}
+            >
+              New project
+            </button>
+          </div>
         )}
       </div>
 
       {data.projects.length > 0 && <p className="page-intro">Choose a project to pick up where you left off.</p>}
+
+      {editing.mode === 'none' && importOpen && (
+        <JiraImportSection announce={setImportStatus} confirmation={importStatus} projectLink={false} />
+      )}
 
       {announcement && (
         <p

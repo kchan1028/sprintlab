@@ -33,6 +33,30 @@ describe('Projects', () => {
     expect(screen.getByRole('button', { name: 'New project' })).toBeInTheDocument()
   })
 
+  it('opens Jira import from the projects header and closes it again', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const open = screen.getByRole('button', { name: 'Import from Jira' })
+    expect(open).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('heading', { name: 'Import from Jira' })).not.toBeInTheDocument()
+
+    await user.click(open)
+    expect(open).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('heading', { name: 'Import from Jira' })).toBeInTheDocument()
+    expect(screen.getByText('Create a project with New project, then import its first issues.')).toBeInTheDocument()
+
+    await user.click(open)
+    expect(screen.queryByRole('heading', { name: 'Import from Jira' })).not.toBeInTheDocument()
+  })
+
+  it('shows the Jira file field on the projects page once a project exists', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await createProject('Yippify')
+    await user.click(screen.getByRole('button', { name: 'Import from Jira' }))
+    expect(screen.getByLabelText('Jira CSV file (.csv)')).toBeInTheDocument()
+  })
+
   it('does not write to storage just by loading', () => {
     renderApp()
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()

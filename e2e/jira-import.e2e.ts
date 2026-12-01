@@ -83,6 +83,16 @@ async function uploadCsv(page: Page, name: string, contents: string | Buffer) {
   })
 }
 
+test('Projects opens the Jira importer', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Import from Jira' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Import from Jira' }).click()
+  await expect(page.getByRole('heading', { name: 'Import from Jira' })).toBeVisible()
+  await expect(page.getByText('Create a project with New project, then import its first issues.')).toBeVisible()
+  await page.getByRole('button', { name: 'Import from Jira' }).click()
+  await expect(page.getByRole('heading', { name: 'Import from Jira' })).toHaveCount(0)
+})
+
 test('@smoke a Jira CSV import adds issues to the chosen project and keeps them after reload', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'New project' }).click()
