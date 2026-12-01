@@ -71,21 +71,27 @@ export function assigneeFilterFromSelect(value: string): AssigneeFilter {
   return { kind: 'all' }
 }
 
-/** URL value for one person. `none` stays the unassigned filter, so that id is written as `id:none`. */
+/** URL value for one person. Encoding keeps `none` and `id:none` distinct, and `none` itself means unassigned. */
 export function assigneeParam(assigneeId: string): string {
-  return assigneeId === 'none' ? 'id:none' : assigneeId
+  return `id:${encodeURIComponent(assigneeId)}`
 }
 
 /**
  * Reads `?assignee=`. `none` is always items with no SprintLab assignee.
- * A known id shows that person. `id:none` is the person whose id is `none`. Unknown values show everyone.
+ * `id:` plus an encoded id is that person. A raw known id also shows that person. Unknown values show everyone.
  */
 export function parseAssigneeFilter(value: string | null, assignees: readonly Pick<Assignee, 'id'>[]): AssigneeFilter {
   if (value === 'none') return { kind: 'none' }
-  if (value && assignees.some((person) => person.id === value)) return { kind: 'assignee', assigneeId: value }
+  const known = (assigneeId: string) => assignees.some((person) => person.id === assigneeId)
   if (value?.startsWith('id:')) {
-    const assigneeId = value.slice(3)
-    if (assignees.some((person) => person.id === assigneeId)) return { kind: 'assignee', assigneeId }
+    try {
+      const decoded = decodeURIComponent(value.slice(3))
+      // Encoded form wins, so `id:none` is the person `none` when that person exists.
+      if (known(decoded)) return { kind: 'assignee', assigneeId: decoded }
+    } catch {
+      // A broken escape is not an id. Fall through to a raw match.
+    }
   }
+  if (value && known(value)) return { kind: 'assignee', assigneeId: value }
   return { kind: 'all' }
 }
