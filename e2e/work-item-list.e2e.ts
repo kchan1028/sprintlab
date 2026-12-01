@@ -637,3 +637,83 @@ test('a new item hidden by the assignee filter clears that filter', { tag: '@smo
   expect(saved.workItems.find((item: { title: string }) => item.title === 'New idea').sprintId).toBeNull()
   expect(saved.workItems.find((item: { title: string }) => item.title === 'Jordan follow-up').assigneeId).toBe('a1')
 })
+
+test('an assignee id that cannot be URL-encoded is written as units and is not a raw id', { tag: '@smoke' }, async ({ page }) => {
+  const lone = '\uD800'
+  await seedFiltered(page, filteredData({
+    assignees: [
+      { id: lone, name: 'Lone' },
+      { id: 'units:d800', name: 'Units literal' },
+    ],
+    workItems: [
+      workItem({ id: 'w-lone', title: 'Lone work', assigneeId: lone }),
+      workItem({ id: 'w-units', title: 'Literal units', assigneeId: 'units:d800' }),
+      workItem({ id: 'w-old', title: 'Old work' }),
+    ],
+  }))
+  await page.goto('/projects/p1?sprint=all')
+
+  const filter = page.getByLabel('Assignee', { exact: true })
+  await expect(filter).toHaveAttribute('id', 'assignee-filter')
+  await expect(filter).toHaveValue('all')
+  await expect(page.getByLabel('SprintLab assignee')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'New work item' }).click()
+  const form = page.getByRole('form', { name: 'New work item' })
+  await expect(form.getByLabel('SprintLab assignee')).toBeVisible()
+  await expect(filter).toHaveAttribute('id', 'assignee-filter')
+  await form.getByRole('button', { name: 'Cancel' }).click()
+  await expect(form).toHaveCount(0)
+
+  await filter.selectOption({ label: 'Lone' })
+  expect(searchParams(page).get('assignee')).toBe('units:d800')
+  expect(searchParams(page).get('sprint')).toBe('all')
+  await expect(filter).toHaveValue(`person:${lone}`)
+  await expect(boardLinks(page)).toHaveText(['Lone work'])
+  await expect(page.locator('.card', { hasText: 'Lone work' })).toContainText('SprintLab assignee: Lone')
+
+  const cardLink = page.locator('.board').getByRole('link', { name: 'Lone work', exact: true })
+  expect(queryOf(await cardLink.getAttribute('href')).get('assignee')).toBe('units:d800')
+  await cardLink.click()
+  const back = page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Back to board', exact: true })
+  expect(queryOf(await back.getAttribute('href')).get('assignee')).toBe('units:d800')
+  await back.click()
+  await expect(page.getByLabel('Assignee', { exact: true }).locator('option:checked')).toHaveText('Lone')
+  await expect(boardLinks(page)).toHaveText(['Lone work'])
+
+  await page.reload()
+  await expect(page.getByLabel('Assignee', { exact: true }).locator('option:checked')).toHaveText('Lone')
+  await expect(boardLinks(page)).toHaveText(['Lone work'])
+  expect(searchParams(page).get('assignee')).toBe('units:d800')
+
+  await page.getByRole('group', { name: 'Work item view' }).getByRole('button', { name: 'List' }).click()
+  await expect(row(page, 'Lone work')).toContainText('SprintLab assignee: Lone')
+  expect(queryOf(await row(page, 'Lone work').getByRole('link').getAttribute('href')).get('assignee')).toBe('units:d800')
+
+  await page.getByLabel('Assignee', { exact: true }).selectOption({ label: 'Units literal' })
+  expect(searchParams(page).get('assignee')).toBe('id:units%3Ad800')
+  expect(searchParams(page).get('assignee')).not.toBe('units:d800')
+  await expect(page.getByRole('list', { name: 'Work items' }).getByRole('link')).toHaveText(['Literal units'])
+  await page.reload()
+  await expect(page.getByLabel('Assignee', { exact: true }).locator('option:checked')).toHaveText('Units literal')
+  await expect(page.getByRole('list', { name: 'Work items' }).getByRole('link')).toHaveText(['Literal units'])
+
+  await page.goto('/projects/p1?sprint=all&assignee=units:d800')
+  await expect(page.getByLabel('Assignee', { exact: true }).locator('option:checked')).toHaveText('Lone')
+  await expect(boardLinks(page)).toHaveText(['Lone work'])
+  await expect(page.locator('.card', { hasText: 'Literal units' })).toHaveCount(0)
+
+  await page.goto(`/projects/p1?sprint=all&assignee=${encodeURIComponent('id:units%3Ad800')}`)
+  await expect(page.getByLabel('Assignee', { exact: true }).locator('option:checked')).toHaveText('Units literal')
+  await expect(boardLinks(page)).toHaveText(['Literal units'])
+
+  await page.goto('/projects/p1?sprint=all&assignee=units:zz')
+  await expect(page.getByLabel('Assignee', { exact: true })).toHaveValue('all')
+  await expect(boardLinks(page)).toHaveText(['Lone work', 'Literal units', 'Old work'])
+  await expect(page.locator('.filter-status')).toHaveCount(0)
+
+  await page.goto('/projects/p1?sprint=all&assignee=units:')
+  await expect(page.getByLabel('Assignee', { exact: true })).toHaveValue('all')
+  await expect(boardLinks(page)).toHaveText(['Lone work', 'Literal units', 'Old work'])
+  await expect(page.locator('.filter-status')).toHaveCount(0)
+})
