@@ -106,6 +106,21 @@ describe('filters', () => {
     expect(parseAssigneeFilter('id:none', [{ id: 'a1' }])).toEqual({ kind: 'all' })
     expect(parseAssigneeFilter('id:none', [{ id: 'id:none' }])).toEqual({ kind: 'all' })
     expect(parseAssigneeFilter(fromUrl('id:none'), [{ id: 'id:none' }])).toEqual({ kind: 'assignee', assigneeId: 'id:none' })
+    const lone = '\uD800'
+    expect(assigneeParam(lone)).toBe('units:d800')
+    expect(assigneeParam(`a${lone}b`)).toBe('units:0061d8000062')
+    expect(assigneeParam('units:d800')).toBe(`id:${encodeURIComponent('units:d800')}`)
+    expect(parseAssigneeFilter(fromUrl(lone), [{ id: lone }])).toEqual({ kind: 'assignee', assigneeId: lone })
+    expect(parseAssigneeFilter('units:d800', [{ id: lone }])).toEqual({ kind: 'assignee', assigneeId: lone })
+    expect(parseAssigneeFilter('units:d800', [{ id: 'units:d800' }])).toEqual({ kind: 'all' })
+    expect(parseAssigneeFilter(fromUrl('units:d800'), [{ id: 'units:d800' }, { id: lone }])).toEqual({
+      kind: 'assignee',
+      assigneeId: 'units:d800',
+    })
+    expect(fromUrl('units:d800')).not.toBe(fromUrl(lone))
+    expect(parseAssigneeFilter('units:zz', [{ id: lone }])).toEqual({ kind: 'all' })
+    expect(parseAssigneeFilter('units:', [{ id: lone }])).toEqual({ kind: 'all' })
+    expect(parseAssigneeFilter(fromUrl('👍'), [{ id: '👍' }])).toEqual({ kind: 'assignee', assigneeId: '👍' })
     expect(assigneeSelectValue({ kind: 'assignee', assigneeId: 'all' })).toBe('person:all')
     expect(assigneeSelectValue({ kind: 'none' })).toBe('none')
     expect(assigneeFilterFromSelect('person:none')).toEqual({ kind: 'assignee', assigneeId: 'none' })

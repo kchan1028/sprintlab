@@ -71,15 +71,43 @@ export function assigneeFilterFromSelect(value: string): AssigneeFilter {
   return { kind: 'all' }
 }
 
+const ASSIGNEE_UNITS_PREFIX = 'units:'
+
+/** UTF-16 code units as hex. Used when `encodeURIComponent` would throw on a lone surrogate. */
+function unitsParam(assigneeId: string): string {
+  let hex = ''
+  for (let index = 0; index < assigneeId.length; index += 1) {
+    hex += assigneeId.charCodeAt(index).toString(16).padStart(4, '0')
+  }
+  return `${ASSIGNEE_UNITS_PREFIX}${hex}`
+}
+
+function assigneeIdFromUnits(value: string): string | null {
+  const hex = value.slice(ASSIGNEE_UNITS_PREFIX.length)
+  if (hex.length === 0 || hex.length % 4 !== 0 || /[^0-9a-f]/.test(hex)) return null
+  let assigneeId = ''
+  for (let index = 0; index < hex.length; index += 4) {
+    assigneeId += String.fromCharCode(Number.parseInt(hex.slice(index, index + 4), 16))
+  }
+  return assigneeId
+}
+
 /** URL value for one person. Encoding keeps `none` and `id:none` distinct, and `none` itself means unassigned. */
 export function assigneeParam(assigneeId: string): string {
-  return `id:${encodeURIComponent(assigneeId)}`
+  try {
+    return `id:${encodeURIComponent(assigneeId)}`
+  } catch (error) {
+    if (!(error instanceof URIError)) throw error
+    return unitsParam(assigneeId)
+  }
 }
 
 /**
  * Reads `?assignee=`. `none` is always items with no SprintLab assignee.
  * `id:` plus an encoded id is that person, and that form never falls through to a raw id.
- * Any other known id shows that person. Unknown values show everyone.
+ * `units:` plus hex code units is a person whose id `encodeURIComponent` cannot write.
+ * That form never falls through to a raw id. Any other known id shows that person.
+ * Unknown values show everyone.
  */
 export function parseAssigneeFilter(value: string | null, assignees: readonly Pick<Assignee, 'id'>[]): AssigneeFilter {
   if (value === 'none') return { kind: 'none' }
@@ -93,6 +121,11 @@ export function parseAssigneeFilter(value: string | null, assignees: readonly Pi
     }
     // Do not treat the whole `id:` string as a raw id. Otherwise `id:none` shows the
     // person `id:none` until a person `none` exists, and then silently shows that person.
+    return { kind: 'all' }
+  }
+  if (value?.startsWith(ASSIGNEE_UNITS_PREFIX)) {
+    const decoded = assigneeIdFromUnits(value)
+    if (decoded != null && known(decoded)) return { kind: 'assignee', assigneeId: decoded }
     return { kind: 'all' }
   }
   if (value && known(value)) return { kind: 'assignee', assigneeId: value }

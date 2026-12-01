@@ -207,6 +207,23 @@ describe('Sprint planning', () => {
     expect(cardTitles()).toEqual(['Fix crash'])
   })
 
+  it('filters a person whose id cannot be URL-encoded', async () => {
+    const lone = '\uD800'
+    saveData({
+      ...emptyData(),
+      projects: [project],
+      sprints: [sprint('s1', 'Sprint 1', 'active')],
+      assignees: [{ id: lone, name: 'Lone' }],
+      workItems: [{ ...item('w1', 'Export data'), assigneeId: lone }],
+    })
+    const user = userEvent.setup()
+    renderApp('/projects/p1?sprint=all')
+    await user.selectOptions(screen.getByLabelText('Assignee'), 'Lone')
+    expect(cardTitles()).toEqual(['Export data'])
+    const href = screen.getByRole('link', { name: 'Export data' }).getAttribute('href') ?? ''
+    expect(new URL(href, 'http://localhost').searchParams.get('assignee')).toBe('units:d800')
+  })
+
   it('keeps All items when the assignee filter changes after Show all', async () => {
     saveData({
       ...emptyData(),
