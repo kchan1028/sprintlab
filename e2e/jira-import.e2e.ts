@@ -852,3 +852,187 @@ test('@smoke a Jira acceptance-criteria column is saved, shown on the board, and
   await card('Fix brakes').getByRole('link', { name: 'Fix brakes', exact: true }).click()
   await expect(page.getByText('Stops safely in traffic', { exact: true })).toBeVisible()
 })
+
+test('@smoke delete all and reimport removes the project’s items and adds the file as new', async ({ page }) => {
+  const before = {
+    ...appData({
+      projects: [project('p1', 'Bike calculator'), project('p2', 'Keep me')],
+      workItems: [
+        workItem({ id: 'w1', title: 'One', sprintId: 's1', assigneeId: 'a1', jiraIssueKey: 'BIKE-53', acceptanceCriteria: ['Stops safely'] }),
+        workItem({ id: 'w2', title: 'Two' }),
+        workItem({ id: 'w3', projectId: 'p2', title: 'Other' }),
+      ],
+      sprints: [activeSprint],
+    }),
+    assignees: [{ id: 'a1', name: 'Jordan' }],
+  }
+  await seed(page, before)
+  await page.goto('/data')
+
+  await uploadCsv(page, 'issues.csv', 'Summary,Issue key,Status\nNew brakes,BIKE-53,Done')
+  const replace = page.getByRole('button', { name: 'Delete all and reimport' })
+  await expect(replace).toBeDisabled()
+  await page.getByLabel('Destination project').selectOption({ label: 'Bike calculator' })
+  await expect(replace).toBeEnabled()
+  await expect(page.getByText(
+    'Delete all and reimport removes every work item in Bike calculator, then adds the issues in this file. Sprint assignments on those items are not kept.',
+  )).toBeVisible()
+
+  await replace.click()
+  const dialog = page.getByRole('dialog', { name: 'Delete all work items in Bike calculator?' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await expect(dialog).toContainText('This removes 2 work items in Bike calculator, then adds 1 issue from issues.csv.')
+  await expect(dialog).toContainText('Sprint assignments and other SprintLab edits on the removed items are lost.')
+  await expect(dialog).toContainText('Sprints and other projects stay. This can’t be undone.')
+
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  expect(JSON.parse((await storedRaw(page)) ?? 'null').workItems.map((item: { id: string }) => item.id)).toEqual(['w1', 'w2', 'w3'])
+
+  await replace.click()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(JSON.parse((await storedRaw(page)) ?? 'null').workItems.map((item: { id: string }) => item.id)).toEqual(['w1', 'w2', 'w3'])
+  await expect(page.getByRole('heading', { name: '1 issue ready to import from issues.csv' })).toBeVisible()
+
+  await replace.click()
+  await dialog.getByRole('button', { name: 'Delete all work items and import' }).click()
+  await expect(page.getByRole('status')).toHaveText('Deleted 2 work items in Bike calculator and imported issues.csv. Added 1.')
+  await expect(page.getByLabel('Jira CSV file (.csv)')).toBeFocused()
+
+  const saved = JSON.parse((await storedRaw(page)) ?? 'null')
+  expect(saved.sprints).toEqual(before.sprints)
+  expect(saved.assignees).toEqual([{ id: 'a1', name: 'Jordan' }])
+  expect(saved.projects.map((item: { id: string }) => item.id)).toEqual(['p1', 'p2'])
+  expect(saved.workItems.map((item: { projectId: string }) => item.projectId)).toEqual(['p2', 'p1'])
+  expect(saved.workItems.find((item: { projectId: string }) => item.projectId === 'p2').id).toBe('w3')
+  const added = saved.workItems.find((item: { projectId: string }) => item.projectId === 'p1')
+  expect(added.id).not.toBe('w1')
+  expect(added).toMatchObject({
+    title: 'New brakes',
+    jiraIssueKey: 'BIKE-53',
+    sprintId: null,
+    status: 'done',
+    acceptanceCriteria: [],
+  })
+  expect(added.assigneeId).toBeUndefined()
+
+  await page.goto('/projects/p1?sprint=all')
+  await expect(page.getByRole('heading', { name: 'New brakes', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'One', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Two', exact: true })).toHaveCount(0)
+  await page.getByRole('link', { name: 'New brakes', exact: true }).click()
+  await expect(page.getByLabel('Sprint', { exact: true }).locator('option:checked')).toHaveText('No sprint')
+  await page.goto('/projects/p2')
+  await expect(page.getByRole('heading', { name: 'Other', exact: true })).toBeVisible()
+  await page.goto('/projects/p1/sprints')
+  await expect(page.getByRole('region', { name: 'Sprints', exact: true })).toContainText('Sprint 1')
+  await page.goto('/data')
+  await expect(page.getByRole('region', { name: 'SprintLab assignees' }).getByRole('listitem')).toHaveText('Jordan')
+})
+
+test('delete all and reimport deletes the project named in the confirmation', async ({ page }) => {
+  await seed(page, {
+    ...appData({
+      projects: [project('p1', 'Bike calculator'), project('p2', 'Keep me')],
+      workItems: [
+        workItem({ id: 'w1', title: 'One', sprintId: 's1', jiraIssueKey: 'BIKE-53' }),
+        workItem({ id: 'w2', title: 'Two' }),
+        workItem({ id: 'w3', projectId: 'p2', title: 'Other' }),
+      ],
+      sprints: [activeSprint],
+    }),
+    assignees: [{ id: 'a1', name: 'Jordan' }],
+  })
+  await page.goto('/data')
+  await uploadCsv(page, 'issues.csv', 'Summary,Issue key,Status\nNew brakes,BIKE-53,Done')
+  await page.getByLabel('Destination project').selectOption({ label: 'Bike calculator' })
+  await page.getByRole('button', { name: 'Delete all and reimport' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Delete all work items in Bike calculator?' })
+  await expect(dialog).toBeVisible()
+
+  await page.getByLabel('Destination project').selectOption({ label: 'Keep me' }, { force: true })
+  await expect(page.getByLabel('Destination project')).toHaveValue('p2')
+  await expect(page.getByText(
+    'Delete all and reimport removes every work item in Keep me, then adds the issues in this file. Sprint assignments on those items are not kept.',
+  )).toBeVisible()
+  await expect(dialog).toContainText('This removes 2 work items in Bike calculator, then adds 1 issue from issues.csv.')
+  await expect(dialog).not.toContainText('Keep me')
+
+  await dialog.getByRole('button', { name: 'Delete all work items and import' }).click()
+  await expect(page.getByRole('status')).toHaveText('Deleted 2 work items in Bike calculator and imported issues.csv. Added 1.')
+  const saved = JSON.parse((await storedRaw(page)) ?? 'null')
+  expect(saved.workItems.find((item: { projectId: string }) => item.projectId === 'p2').id).toBe('w3')
+  expect(saved.workItems.filter((item: { projectId: string }) => item.projectId === 'p1')).toHaveLength(1)
+  expect(saved.workItems.find((item: { projectId: string }) => item.projectId === 'p1')).toMatchObject({
+    title: 'New brakes',
+    sprintId: null,
+  })
+  expect(saved.assignees).toEqual([{ id: 'a1', name: 'Jordan' }])
+  expect(saved.sprints).toEqual([activeSprint])
+})
+
+test('delete all and reimport names a status the merge preview skips', async ({ page }) => {
+  await seed(page, appData({
+    projects: [project('p1', 'Bike calculator')],
+    workItems: [
+      workItem({ id: 'w1', title: 'One', sprintId: 's1', status: 'done', jiraIssueKey: 'BIKE-53' }),
+      workItem({ id: 'w2', title: 'Two' }),
+    ],
+    sprints: [{ ...activeSprint, state: 'completed' }],
+  }))
+  await page.goto('/data')
+  await uploadCsv(page, 'issues.csv', 'Summary,Issue key,Status\nNew brakes,BIKE-53,Waiting on vendor')
+  await page.getByLabel('Destination project').selectOption({ label: 'Bike calculator' })
+  await expect(page.getByText(/This import will add/)).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Delete all and reimport' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Delete all work items in Bike calculator?' })
+  await expect(dialog).toContainText('This adds Waiting on vendor to Bike calculator.')
+  await dialog.getByRole('button', { name: 'Delete all work items and import' }).click()
+  await expect(page.getByRole('status')).toHaveText('Deleted 2 work items in Bike calculator and imported issues.csv. Added 1.')
+
+  await page.goto('/projects/p1?sprint=all')
+  const column = page.getByRole('region', { name: /^Waiting on vendor/ })
+  await expect(column.getByRole('heading', { name: 'New brakes', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'One', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Two', exact: true })).toHaveCount(0)
+})
+
+test('delete all and reimport still replaces a project with two matches for one key', async ({ page }) => {
+  const raw = await seed(page, appData({
+    projects: [project('p1', 'Bike calculator'), project('p2', 'Keep me')],
+    workItems: [
+      workItem({ id: 'w1', title: 'First copy', description: 'Jira issue BIKE-53' }),
+      workItem({ id: 'w2', title: 'Second copy', description: 'Jira issue BIKE-53' }),
+      workItem({ id: 'w3', projectId: 'p2', title: 'Other' }),
+    ],
+  }))
+  await page.goto('/data')
+  await uploadCsv(page, 'issues.csv', 'Summary,Issue key,Status\nNew brakes,BIKE-53,Done')
+  await page.getByLabel('Destination project').selectOption({ label: 'Bike calculator' })
+  await expect(page.getByText('This project has multiple work items for BIKE-53. Keep one work item per Jira key before importing.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Import Jira issues' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Delete all and reimport' })).toBeEnabled()
+  expect(await storedRaw(page)).toBe(raw)
+
+  await page.getByRole('button', { name: 'Delete all and reimport' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Delete all work items in Bike calculator?' })
+  await expect(dialog).toContainText('This removes 2 work items in Bike calculator, then adds 1 issue from issues.csv.')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  expect(await storedRaw(page)).toBe(raw)
+
+  await page.getByRole('button', { name: 'Delete all and reimport' }).click()
+  await dialog.getByRole('button', { name: 'Delete all work items and import' }).click()
+  await expect(page.getByRole('status')).toHaveText('Deleted 2 work items in Bike calculator and imported issues.csv. Added 1.')
+  const saved = JSON.parse((await storedRaw(page)) ?? 'null')
+  expect(saved.workItems.find((item: { projectId: string }) => item.projectId === 'p2').id).toBe('w3')
+  expect(saved.workItems.filter((item: { projectId: string }) => item.projectId === 'p1')).toHaveLength(1)
+  expect(saved.workItems.find((item: { projectId: string }) => item.projectId === 'p1')).toMatchObject({
+    title: 'New brakes',
+    jiraIssueKey: 'BIKE-53',
+    status: 'done',
+    sprintId: null,
+  })
+})
