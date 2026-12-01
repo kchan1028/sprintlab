@@ -11,7 +11,7 @@ Paths inspected 2026-11-17 against the current source. This is navigation; read 
 | Area | Start here | Shared rules | Tests |
 |---|---|---|---|
 | Routing and shell | `src/main.tsx`, `src/App.tsx` | Base path from Vite configuration | `src/App.test.tsx`, `e2e/main-flow.e2e.ts` |
-| Projects | `src/features/projects/` | `src/domain/project.ts`, `deletion.ts` | Domain and project component tests |
+| Projects | `src/features/projects/` | `src/domain/project.ts`, `deletion.ts`. Header opens `JiraImportSection`. | Domain and project component tests |
 | Work and board | `src/features/workItems/` | `src/domain/workItem.ts`, `planning.ts` | `Board.test.tsx`, `WorkItems.test.tsx`, domain tests |
 | Sprints | `src/features/sprints/` | `src/domain/sprint.ts`, `completion.ts`, `dates.ts` | Planning, completion, sprint, and date tests |
 | Storage and state | `src/repository/`, `src/state/` | `src/domain/types.ts` | Storage, validation, and reducer tests |

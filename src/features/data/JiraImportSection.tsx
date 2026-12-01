@@ -15,9 +15,11 @@ function currentTimestamp(): string {
   return new Date().toISOString()
 }
 
-export function JiraImportSection({ announce, confirmation }: {
+export function JiraImportSection({ announce, confirmation, projectLink = true }: {
   announce: (message: string | null) => void
   confirmation: string | null
+  /** When false, the empty state points at New project on this page instead of linking away. */
+  projectLink?: boolean
 }) {
   const { data, dispatch } = useAppData()
   const [preview, setPreview] = useState<Preview | null>(null)
@@ -162,11 +164,15 @@ export function JiraImportSection({ announce, confirmation }: {
   }
 
   return (
-    <section className="data-section" aria-labelledby="jira-import-heading">
+    <section id="jira-import" className="data-section" aria-labelledby="jira-import-heading">
       <h3 id="jira-import-heading">Import from Jira</h3>
       <p id="jira-import-help">Add or update Jira issues in a SprintLab project. In Jira, export CSV (All fields) using commas. Comments are saved on the work item, separate from its description. An Acceptance Criteria column is saved as the work item's acceptance criteria.</p>
       {data.projects.length === 0 ? (
-        <p><Link to="/">Create a project</Link> to import its first issues.</p>
+        <p>
+          {projectLink
+            ? <><Link to="/">Create a project</Link> to import its first issues.</>
+            : 'Create a project with New project, then import its first issues.'}
+        </p>
       ) : (
         <div className="field">
           <label htmlFor="jira-file">Jira CSV file (.csv)</label>

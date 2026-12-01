@@ -83,6 +83,8 @@ button.button-primary {
 }
 input, textarea { color: var(--text); background: var(--surface); max-width: 100%; }
 input[type='file'] {
+  width: 100%;
+  min-width: 0;
   padding: var(--space-2);
   border: 1px solid var(--control-border);
   border-radius: 6px;
@@ -143,6 +145,13 @@ body {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 1rem;
+}
+
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .project-list {
