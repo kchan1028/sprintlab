@@ -172,6 +172,41 @@ describe('Sprint planning', () => {
     app.unmount()
   })
 
+  it('filters people whose ids are none and id:none separately', async () => {
+    saveData({
+      ...emptyData(),
+      projects: [project],
+      sprints: [sprint('s1', 'Sprint 1', 'active')],
+      assignees: [{ id: 'none', name: 'Literal none' }, { id: 'id:none', name: 'Encoded none' }],
+      workItems: [
+        { ...item('w1', 'Export data'), assigneeId: 'none' },
+        { ...item('w2', 'Fix crash'), assigneeId: 'id:none' },
+      ],
+    })
+    const user = userEvent.setup()
+    const app = renderApp('/projects/p1?sprint=all')
+    const assigneeQuery = (name: string) =>
+      new URL(screen.getByRole('link', { name }).getAttribute('href') ?? '', 'http://localhost').searchParams.get('assignee')
+
+    await user.selectOptions(screen.getByLabelText('SprintLab assignee'), 'Literal none')
+    expect(cardTitles()).toEqual(['Export data'])
+    const literal = assigneeQuery('Export data')
+
+    await user.selectOptions(screen.getByLabelText('SprintLab assignee'), 'Encoded none')
+    expect(cardTitles()).toEqual(['Fix crash'])
+    const encoded = assigneeQuery('Fix crash')
+    expect(literal).not.toBe(encoded)
+
+    app.unmount()
+    const literalApp = renderApp(`/projects/p1?sprint=all&assignee=${encodeURIComponent(literal ?? '')}`)
+    expect(screen.getByLabelText('SprintLab assignee')).toHaveDisplayValue('Literal none')
+    expect(cardTitles()).toEqual(['Export data'])
+    literalApp.unmount()
+    renderApp(`/projects/p1?sprint=all&assignee=${encodeURIComponent(encoded ?? '')}`)
+    expect(screen.getByLabelText('SprintLab assignee')).toHaveDisplayValue('Encoded none')
+    expect(cardTitles()).toEqual(['Fix crash'])
+  })
+
   it('keeps All items when the assignee filter changes after Show all', async () => {
     saveData({
       ...emptyData(),

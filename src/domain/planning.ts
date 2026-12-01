@@ -78,7 +78,8 @@ export function assigneeParam(assigneeId: string): string {
 
 /**
  * Reads `?assignee=`. `none` is always items with no SprintLab assignee.
- * `id:` plus an encoded id is that person. A raw known id also shows that person. Unknown values show everyone.
+ * `id:` plus an encoded id is that person, and that form never falls through to a raw id.
+ * Any other known id shows that person. Unknown values show everyone.
  */
 export function parseAssigneeFilter(value: string | null, assignees: readonly Pick<Assignee, 'id'>[]): AssigneeFilter {
   if (value === 'none') return { kind: 'none' }
@@ -86,11 +87,13 @@ export function parseAssigneeFilter(value: string | null, assignees: readonly Pi
   if (value?.startsWith('id:')) {
     try {
       const decoded = decodeURIComponent(value.slice(3))
-      // Encoded form wins, so `id:none` is the person `none` when that person exists.
       if (known(decoded)) return { kind: 'assignee', assigneeId: decoded }
     } catch {
-      // A broken escape is not an id. Fall through to a raw match.
+      // A broken escape is not an id.
     }
+    // Do not treat the whole `id:` string as a raw id. Otherwise `id:none` shows the
+    // person `id:none` until a person `none` exists, and then silently shows that person.
+    return { kind: 'all' }
   }
   if (value && known(value)) return { kind: 'assignee', assigneeId: value }
   return { kind: 'all' }
