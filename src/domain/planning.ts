@@ -55,9 +55,36 @@ export function matchesAssignee(item: WorkItem, filter: AssigneeFilter): boolean
   return item.assigneeId === filter.assigneeId
 }
 
-/** Reads the `?assignee=` URL value; unknown ids fall back to showing everyone. */
-export function parseAssigneeFilter(value: string | null, assignees: readonly Pick<Assignee, 'id'>[]): AssigneeFilter {
+const ASSIGNEE_OPTION_PREFIX = 'person:'
+
+/** Select value. A person id never shares the `all` or `none` option values. */
+export function assigneeSelectValue(filter: AssigneeFilter): string {
+  return filter.kind === 'assignee' ? `${ASSIGNEE_OPTION_PREFIX}${filter.assigneeId}` : filter.kind
+}
+
+/** Reads the assignee `<select>`. A `person:` value is that person's id, whatever the id is. */
+export function assigneeFilterFromSelect(value: string): AssigneeFilter {
   if (value === 'none') return { kind: 'none' }
+  if (value.startsWith(ASSIGNEE_OPTION_PREFIX)) {
+    return { kind: 'assignee', assigneeId: value.slice(ASSIGNEE_OPTION_PREFIX.length) }
+  }
+  return { kind: 'all' }
+}
+
+/**
+ * URL token for items with no SprintLab assignee.
+ * `none` is the usual token. A person who already has that id keeps it, and the token grows a `~`.
+ */
+export function unassignedAssigneeParam(assignees: readonly Pick<Assignee, 'id'>[]): string {
+  const ids = new Set(assignees.map((person) => person.id))
+  let token = 'none'
+  while (ids.has(token)) token += '~'
+  return token
+}
+
+/** Reads the `?assignee=` URL value. A known id wins, including `all` and `none`. Unknown ids show everyone. */
+export function parseAssigneeFilter(value: string | null, assignees: readonly Pick<Assignee, 'id'>[]): AssigneeFilter {
   if (value && assignees.some((person) => person.id === value)) return { kind: 'assignee', assigneeId: value }
+  if (value === unassignedAssigneeParam(assignees)) return { kind: 'none' }
   return { kind: 'all' }
 }

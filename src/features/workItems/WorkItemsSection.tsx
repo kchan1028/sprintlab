@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
+  assigneeFilterFromSelect,
+  assigneeSelectValue,
   filterToParam,
   matchesAssignee,
   matchesFilter,
   parseAssigneeFilter,
   parseSprintFilter,
+  unassignedAssigneeParam,
   type AssigneeFilter,
   type SprintFilter,
 } from '../../domain/planning'
@@ -69,7 +72,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
 
   function setAssigneeParam(params: URLSearchParams, next: AssigneeFilter) {
     if (next.kind === 'all') params.delete('assignee')
-    else params.set('assignee', next.kind === 'none' ? 'none' : next.assigneeId)
+    else params.set('assignee', next.kind === 'none' ? unassignedAssigneeParam(assignees) : next.assigneeId)
   }
 
   function setFilter(next: SprintFilter) {
@@ -110,7 +113,7 @@ export function WorkItemsSection({ project }: { project: Project }) {
   }
 
   const filterValue = filter.kind === 'sprint' ? filter.sprintId : filter.kind
-  const assigneeValue = assigneeFilter.kind === 'assignee' ? assigneeFilter.assigneeId : assigneeFilter.kind
+  const assigneeValue = assigneeSelectValue(assigneeFilter)
 
   return (
     <section aria-labelledby="board-heading" className="work-section">
@@ -155,18 +158,13 @@ export function WorkItemsSection({ project }: { project: Project }) {
           ref={assigneeRef}
           value={assigneeValue}
           onChange={(event) => {
-            const value = event.target.value
-            writeParams((params) => setAssigneeParam(params, value === 'all'
-              ? { kind: 'all' }
-              : value === 'none'
-                ? { kind: 'none' }
-                : { kind: 'assignee', assigneeId: value }))
+            writeParams((params) => setAssigneeParam(params, assigneeFilterFromSelect(event.target.value)))
           }}
         >
           <option value="all">All assignees</option>
           <option value="none">No SprintLab assignee</option>
           {assignees.map((person) => (
-            <option key={person.id} value={person.id}>{person.name}</option>
+            <option key={person.id} value={assigneeSelectValue({ kind: 'assignee', assigneeId: person.id })}>{person.name}</option>
           ))}
         </select>
         {(sprintFiltered || assigneeFiltered) && (

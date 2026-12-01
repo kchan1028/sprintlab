@@ -400,6 +400,25 @@ describe('Jira CSV import', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Deleted 2 work items in Bike calculator and imported issues.csv. Added 1.')
   })
 
+  it('names statuses in the replace confirmation that the merge preview skips', async () => {
+    const user = userEvent.setup()
+    const completedItem = { ...current.workItems[0], sprintId: 's1', status: 'done' as const, jiraIssueKey: 'BIKE-53' }
+    saveData({
+      ...current,
+      sprints: [{ ...current.sprints[0], state: 'completed' }],
+      workItems: [completedItem, current.workItems[1]],
+    })
+    renderApp('/data')
+    await user.upload(
+      screen.getByLabelText('Jira CSV file (.csv)'),
+      new File(['Summary,Issue key,Status\nNew brakes,BIKE-53,Waiting on vendor'], 'issues.csv', { type: 'text/csv' }),
+    )
+    await user.selectOptions(await screen.findByLabelText('Destination project'), 'p1')
+    expect(screen.queryByText(/This import will add/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delete all and reimport' }))
+    expect(screen.getByRole('dialog', { name: 'Delete all work items in Bike calculator?' })).toHaveTextContent('This adds Waiting on vendor')
+  })
+
   it('updates the title and preserves the status of an item in a completed sprint', async () => {
     const user = userEvent.setup()
     const completedItem = { ...current.workItems[0], sprintId: 's1', status: 'done' as const, jiraIssueKey: 'BIKE-53' }

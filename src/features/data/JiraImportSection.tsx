@@ -29,6 +29,9 @@ export function JiraImportSection({ announce, confirmation }: {
   const project = data.projects.find((candidate) => candidate.id === projectId)
 
   const plan = preview && project ? planJiraImport(preview.issues, data.workItems, project.id, data.sprints, project.customStatuses) : null
+  const replacePlan = replaceOpen && preview && project
+    ? planJiraImport(preview.issues, data.workItems, project.id, data.sprints, project.customStatuses, true)
+    : null
 
   useEffect(() => {
     const dialog = replaceDialog.current
@@ -218,7 +221,11 @@ export function JiraImportSection({ announce, confirmation }: {
         <h1 id="jira-replace-title">Delete all work items in {project?.name ?? 'this project'}?</h1>
         <p id="jira-replace-detail">
           This removes {project ? data.workItems.filter((item) => item.projectId === project.id).length : 0} work items
-          in {project?.name ?? 'this project'}, then imports {preview ? issueCount(preview.issues.length) : 'the file'}.
+          in {project?.name ?? 'this project'}, then adds {replacePlan ? issueCount(replacePlan.added.length) : 'the file'}
+          {preview ? ` from ${preview.fileName}` : ''}.
+          {replacePlan && replacePlan.newStatuses.length > 0 && (
+            <> This adds {replacePlan.newStatuses.map(({ name }) => name).join(', ')} to {project?.name}.</>
+          )}{' '}
           Sprint assignments and other SprintLab edits on the removed items are lost.
           Sprints and other projects stay. This can’t be undone.
         </p>
