@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // @covers src/features/data/**
+// @covers src/features/projects/ProjectsPage.tsx
 // @covers src/features/workItems/Board.tsx
 // @covers src/features/workItems/WorkItemPage.tsx
 // @covers src/index.css
@@ -83,14 +84,98 @@ async function uploadCsv(page: Page, name: string, contents: string | Buffer) {
   })
 }
 
-test('Projects opens the Jira importer', async ({ page }) => {
+test('@smoke Projects opens the Jira importer', async ({ page }) => {
   await page.goto('/')
+  const open = page.getByRole('button', { name: 'Import from Jira' })
+  const newProject = page.getByRole('button', { name: 'New project' })
+  await expect(open).toHaveAttribute('aria-expanded', 'false')
+  await expect(open).toHaveAttribute('aria-controls', 'jira-import')
+  await expect(page.locator('.header-actions')).toHaveCSS('display', 'flex')
+  const openBox = await open.boundingBox()
+  const newBox = await newProject.boundingBox()
+  expect(openBox).not.toBeNull()
+  expect(newBox).not.toBeNull()
+  expect(Math.abs((openBox!.y + openBox!.height / 2) - (newBox!.y + newBox!.height / 2))).toBeLessThan(4)
+  expect(newBox!.x).toBeGreaterThan(openBox!.x + openBox!.width)
   await expect(page.getByRole('heading', { name: 'Import from Jira' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Import from Jira' }).click()
+  await expect(page.locator('#jira-import')).toHaveCount(0)
+  await open.click()
+  await expect(open).toHaveAttribute('aria-expanded', 'true')
   await expect(page.getByRole('heading', { name: 'Import from Jira' })).toBeVisible()
+  const jira = page.locator('#jira-import')
+  await expect(jira).toBeVisible()
   await expect(page.getByText('Create a project with New project, then import its first issues.')).toBeVisible()
-  await page.getByRole('button', { name: 'Import from Jira' }).click()
+  await expect(jira.getByRole('link', { name: 'Create a project' })).toHaveCount(0)
+  await open.click()
+  await expect(open).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByRole('heading', { name: 'Import from Jira' })).toHaveCount(0)
+  await expect(page.locator('#jira-import')).toHaveCount(0)
+})
+
+test('Your data still links to create a project when none exist', async ({ page }) => {
+  await page.goto('/data')
+  const jira = page.getByRole('region', { name: 'Import from Jira' })
+  await expect(jira.getByRole('link', { name: 'Create a project' })).toHaveAttribute('href', '/')
+  await expect(jira.getByText('Create a project with New project, then import its first issues.')).toHaveCount(0)
+})
+
+test('@smoke Projects imports a Jira CSV after New project closes the importer', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Import from Jira' }).click()
+  await expect(page.getByText('Create a project with New project, then import its first issues.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'New project' }).click()
+  await expect(page.getByRole('heading', { name: 'Import from Jira' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Import from Jira' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible()
+
+  await page.getByLabel('Name (required)').fill('E2E project')
+  await page.getByRole('button', { name: 'Create project' }).click()
+  await expect(page.getByRole('link', { name: 'E2E project' })).toBeVisible()
+  const reopen = page.getByRole('button', { name: 'Import from Jira' })
+  await expect(reopen).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('heading', { name: 'Import from Jira' })).toHaveCount(0)
+
+  await reopen.click()
+  const jira = page.locator('#jira-import')
+  await expect(jira.getByText('Create a project with New project, then import its first issues.')).toHaveCount(0)
+  const file = page.getByLabel('Jira CSV file (.csv)')
+  await expect(file).toBeVisible()
+  await expect(file).toHaveCSS('min-width', '0px')
+  const fillsField = await file.evaluate((el) => {
+    const parent = el.parentElement
+    if (!parent) return false
+    return Math.abs(el.getBoundingClientRect().width - parent.getBoundingClientRect().width) < 2
+  })
+  expect(fillsField).toBe(true)
+  await page.setViewportSize({ width: 320, height: 700 })
+  const staysInside = await file.evaluate((el) => {
+    const section = el.closest('#jira-import')
+    if (!section) return false
+    return el.getBoundingClientRect().right <= section.getBoundingClientRect().right + 1
+  })
+  expect(staysInside).toBe(true)
+  await page.setViewportSize({ width: 1280, height: 720 })
+
+  await uploadCsv(page, 'issues.csv', ISSUES)
+  await expect(page.getByRole('heading', { name: '2 issues ready to import from issues.csv' })).toBeVisible()
+  const confirm = page.getByRole('button', { name: 'Import Jira issues' })
+  await expect(confirm).toBeDisabled()
+  await page.getByLabel('Destination project').selectOption({ label: 'E2E project' })
+  await expect(page.getByText('2 to add and 0 to update.')).toBeVisible()
+  await confirm.click()
+  await expect(jira.getByRole('status')).toHaveText('Imported issues.csv into E2E project. Added 2 and updated 0.')
+  await expect(file).toBeFocused()
+
+  const saved = JSON.parse((await storedRaw(page)) ?? 'null')
+  expect(saved.workItems.map((item: { jiraIssueKey: string }) => item.jiraIssueKey)).toEqual(['BIKE-1', 'BIKE-2'])
+
+  await page.getByRole('link', { name: 'E2E project' }).click()
+  await expect(page.getByRole('heading', { name: 'Fix "front", brake' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Check tires' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Fix "front", brake' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Check tires' })).toBeVisible()
 })
 
 test('@smoke a Jira CSV import adds issues to the chosen project and keeps them after reload', async ({ page }) => {
